@@ -1,0 +1,12 @@
+pandas==3.1.2
+numpy==2.4.6
+yfinance==1.8.0
+lightgbm==4.7.0
+scikit-learn==1.9.1
+scipy==1.17.1
+gradio==6.33.0
+matplotlib==3.11.2
+plotly==7.2.0
+pyarrow==26.0.1
+requests==2.34.2
+pytest==9.2.0

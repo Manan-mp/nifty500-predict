@@ -1,0 +1,119 @@
+"""Central configuration: timeframes, splits, thresholds, paths and seeds."""
+from __future__ import annotations
+
+import os
+import random
+from pathlib import Path
+
+import numpy as np
+
+# --------------------------------------------------------------------------- paths
+ROOT = Path(__file__).resolve().parent
+DATA_DIR = ROOT / "data"
+MODELS_DIR = ROOT / "models"
+RESULTS_DIR = ROOT / "results"
+UNIVERSE_CSV = DATA_DIR / "nifty500.csv"
+
+
+def get_paths(quick: bool = False) -> dict[str, Path]:
+    """Quick mode keeps its own data/models/results so it never overwrites the full run."""
+    sub = "quick" if quick else ""
+    paths = {
+        "data": DATA_DIR / sub,
+        "models": MODELS_DIR / sub,
+        "results": RESULTS_DIR / sub,
+    }
+    for p in paths.values():
+        p.mkdir(parents=True, exist_ok=True)
+    return paths
+
+
+# --------------------------------------------------------------------------- universe
+UNIVERSE_URLS = [
+    "https://www.niftyindices.com/IndexConstituent/ind_nifty500list.csv",
+    "https://archives.nseindia.com/content/indices/ind_nifty500list.csv",
+]
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+)
+QUICK_N_TICKERS = 30
+
+# --------------------------------------------------------------------------- data
+TIMEFRAMES = ["5m", "15m", "1h", "1d"]
+INTRADAY = {"5m", "15m", "1h"}
+# yfinance history limits per interval
+PERIODS = {"5m": "60d", "15m": "60d", "1h": "730d", "1d": "10y"}
+TF_MINUTES = {"5m": 5, "15m": 15, "1h": 60, "1d": 375}
+CONTEXT_TICKERS = {"nifty": "^NSEI", "vix": "^INDIAVIX"}
+BATCH_SIZE_DOWNLOAD = 50
+DOWNLOAD_RETRIES = 3
+CACHE_MAX_AGE_HOURS = 12
+TZ = "Asia/Kolkata"
+SESSION_START = "09:15"
+SESSION_END = "15:30"
+# minimum candles a ticker needs on a timeframe to be kept
+MIN_ROWS = {"5m": 1000, "15m": 400, "1h": 300, "1d": 150}
+# Recently listed stocks fail on the full period; retry them with shorter ones.
+FALLBACK_PERIODS = {"5m": ["30d"], "15m": ["30d"], "1h": ["max", "365d"], "1d": ["max", "1y"]}
+
+# Higher-timeframe context merged into each timeframe
+HIGHER_TF = {"5m": ["1h", "1d"], "15m": ["1h", "1d"], "1h": ["1d"], "1d": []}
+
+# Candles per year, used to annualise the Sharpe ratio
+PERIODS_PER_YEAR = {"5m": 75 * 252, "15m": 25 * 252, "1h": 7 * 252, "1d": 252}
+
+# Live prediction: how much recent history to fetch per timeframe
+LIVE_PERIODS = {"5m": "5d", "15m": "1mo", "1h": "6mo", "1d": "2y"}
+
+# --------------------------------------------------------------------------- features / labels
+RET_LAGS = [1, 3, 6, 12]
+LABEL_ATR_MULT = 0.5          # thr = 0.5 * ATR% at time t
+CLASSES = ["Down", "Neutral", "Up"]   # label ids 0, 1, 2
+
+# --------------------------------------------------------------------------- splits
+TRAIN_FRAC, VAL_FRAC = 0.70, 0.15  # test = remainder
+# Candles left empty between splits. Covers the longest indicator look-back (EMA50)
+# plus the 1-candle label horizon, so no row in one split shares data with another.
+SPLIT_GAP = 64
+
+# --------------------------------------------------------------------------- models
+SEED = 42
+
+LGBM_PARAMS = {
+    "objective": "multiclass",
+    "num_class": 3,
+    "learning_rate": 0.05,
+    "num_leaves": 63,
+    "min_data_in_leaf": 200,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "verbose": -1,
+    "seed": SEED,
+}
+LGBM_ROUNDS = {"full": 1500, "quick": 300}
+LGBM_EARLY_STOP = 50
+
+
+# --------------------------------------------------------------------------- ensemble / backtest
+CONF_GRID = [round(x, 2) for x in np.arange(0.50, 0.801, 0.05)]
+DEFAULT_CONF = 0.60
+MIN_COVERAGE = 0.05            # threshold search ignores thresholds below this coverage
+COST_PER_SIDE = 0.0005         # 0.05 % per side
+
+
+def set_seeds(seed: int = SEED) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    os.environ["PYTHONHASHSEED"] = str(seed)
+
+
+def in_colab() -> bool:
+    try:
+        import google.colab  # noqa: F401
+
+        return True
+    except ImportError:
+        return False
