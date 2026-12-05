@@ -50,14 +50,36 @@ def render(m: dict, rel: str) -> str:
     out += ["", f"Confidence thresholds picked on validation: {thr}.", ""]
 
     out += ["**Backtest on the test set** (long confident Up, short confident Down, hold one candle, "
-            f"{m['cost_per_side'] * 100:.2f}% cost per side)", "",
-            "| Timeframe | Trades | Win rate | Strategy return | Strategy Sharpe | Max drawdown | Buy & hold return | Buy & hold Sharpe |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|"]
+            f"{m['cost_per_side'] * 100:.2f}% cost per side, entries on circuit-locked candles skipped, "
+            "each position capped at a share of capital picked on validation)", "",
+            "| Timeframe | Cap per position | Trades | Skipped (circuit) | Avg exposure | Win rate | Strategy return | Strategy Sharpe | Max drawdown | Buy & hold return | Buy & hold Sharpe |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for tf in tfs:
         b = m["timeframes"][tf]["backtest"]
         s, h = b["strategy"], b["buy_hold"]
-        out.append(f"| {tf} | {s['n_trades']:,} | {pct(s['win_rate'])} | {pct(s['cumulative_return'])} | "
+        cap = pct(b["max_weight"]) if b.get("max_weight") else "none"
+        out.append(f"| {tf} | {cap} | {s['n_trades']:,} | {s.get('n_blocked_circuit', 0):,} | "
+                   f"{pct(s.get('avg_exposure'))} | {pct(s['win_rate'])} | {pct(s['cumulative_return'])} | "
                    f"{s['sharpe']:.2f} | {pct(s['max_drawdown'])} | {pct(h['cumulative_return'])} | {h['sharpe']:.2f} |")
+
+    perm = {tf: m["timeframes"][tf]["backtest"].get("permutation") for tf in tfs}
+    if any(perm.values()):
+        n = next(p["draws"] for p in perm.values() if p)
+        out += ["", f"**Is the backtest better than chance?** ({n} random draws per test, same number of "
+                "longs and shorts per candle, same cap)", "",
+                "| Timeframe | Strategy return | Random stocks: median [5%, 95%] | p | Random direction: median [5%, 95%] | p |",
+                "|---|---:|---:|---:|---:|---:|"]
+        for tf in tfs:
+            p = perm[tf]
+            if not p:
+                continue
+            s = m["timeframes"][tf]["backtest"]["strategy"]
+            rs, sg = p["random_stocks"], p["random_sign"]
+            out.append(f"| {tf} | {pct(s['cumulative_return'])} | {pct(rs['median'])} [{pct(rs['q05'])}, "
+                       f"{pct(rs['q95'])}] | {rs['p_value']:.3f} | {pct(sg['median'])} [{pct(sg['q05'])}, "
+                       f"{pct(sg['q95'])}] | {sg['p_value']:.3f} |")
+        out += ["", "p is the share of random draws that did at least as well as the strategy "
+                f"(smallest possible value {1 / (n + 1):.3f})."]
 
     out += ["", "**Top 5 features (LightGBM gain)**", ""]
     for tf in tfs:

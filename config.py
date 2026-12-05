@@ -92,6 +92,8 @@ LGBM_PARAMS = {
     "lambda_l2": 1.0,
     "verbose": -1,
     "seed": SEED,
+    "deterministic": True,     # same data + same machine -> identical model
+    "force_row_wise": True,
 }
 LGBM_ROUNDS = {"full": 1500, "quick": 300}
 LGBM_EARLY_STOP = 50
@@ -102,6 +104,13 @@ CONF_GRID = [round(x, 2) for x in np.arange(0.50, 0.801, 0.05)]
 DEFAULT_CONF = 0.60
 MIN_COVERAGE = 0.05            # threshold search ignores thresholds below this coverage
 COST_PER_SIDE = 0.0005         # 0.05 % per side
+# A candle counts as circuit-locked if it closes at its high (low) and is up (down) at least
+# this much from the previous session's close. Entries on locked candles are skipped.
+LOCK_MIN_DAY_MOVE = 0.045
+# Max share of capital per position; each candle's trades get min(1/n, cap), the rest is cash.
+# The cap is picked on validation (best Sharpe) from this grid.
+MAX_WEIGHT_GRID = [0.01, 0.02, 0.05, 0.10, 0.20]
+PERM_DRAWS = 200               # permutation-test draws for the backtest p-values
 
 
 def set_seeds(seed: int = SEED) -> None:

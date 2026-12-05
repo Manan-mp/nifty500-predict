@@ -83,7 +83,8 @@ def plot_equity(tf: str, curve: pd.DataFrame, bt: dict, out) -> None:
     ax.axhline(1, color="grey", lw=0.6, ls="--")
     ax.set_ylabel("Equity (start = 1)")
     ax.set_title(f"{tf}: test-set backtest, {bt['cost_per_side'] * 100:.2f}% cost per side, "
-                 f"threshold {bt['threshold']:.2f}")
+                 f"threshold {bt['threshold']:.2f}, cap {bt['max_weight'] * 100:.0f}% per position",
+                 fontsize=10)
     ax.legend()
     fig.tight_layout()
     fig.savefig(out, dpi=110)
@@ -149,8 +150,14 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict) -
         "lgbm_calibrated": evaluate(p_cal, y_te, thr),
     }
 
-    test_meta = df.iloc[idx["test"]][["ticker", "datetime", "fwd_ret"]]
-    bt, curve = backtest.run_backtest(test_meta, p_cal, thr, tf)
+    # ---------------- Backtest: position cap picked on val, test scored once
+    bt_cols = ["ticker", "datetime", "fwd_ret", "locked"]
+    cap, cap_table = backtest.choose_max_weight(df.iloc[idx["val"]][bt_cols], cal.transform(p_va), thr, tf)
+    log.info("[%s] position cap picked on val: %.0f%%", tf, cap * 100)
+    test_meta = df.iloc[idx["test"]][bt_cols]
+    bt, curve = backtest.run_backtest(test_meta, p_cal, thr, tf, max_weight=cap,
+                                      perm_draws=config.PERM_DRAWS)
+    bt["max_weight_search_val"] = cap_table
     rdir = paths["results"]
     curve.to_csv(rdir / f"equity_{tf}.csv", index=False)
     plot_confusions(tf, res, rdir / f"confusion_{tf}.png")

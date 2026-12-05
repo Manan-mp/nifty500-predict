@@ -23,7 +23,8 @@ BASE_FEATURES = (
 HTF_FEATURES = ["ret_1", "ret_3", "ret_6", "rsi_14", "macd_hist", "bb_pctb",
                 "atr_pct", "vol_20", "volume_z", "dist_ema20", "dist_ema50"]
 CONTEXT_FEATURES = ["mkt_ret_1", "mkt_ret_6", "mkt_rsi", "vix_level", "vix_chg", "rel_ret_1"]
-META_COLS = ["ticker", "datetime", "sector", "close", "fwd_ret", "label"]
+# `locked` (+1 upper circuit, -1 lower circuit, 0 free) is for the backtest only, never a feature.
+META_COLS = ["ticker", "datetime", "sector", "close", "fwd_ret", "label", "locked"]
 
 
 def htf_prefix(htf: str) -> str:
@@ -93,12 +94,31 @@ def time_features(dt: pd.Series, tf: str) -> pd.DataFrame:
     return out
 
 
+def circuit_lock(df: pd.DataFrame) -> pd.Series:
+    """+1 if the candle closed locked at an upper circuit, -1 at a lower one, else 0.
+
+    Approximation of NSE price bands: the candle closes at its high (low) and the stock is
+    up (down) at least LOCK_MIN_DAY_MOVE from the previous session's close. An order at
+    that close would usually not fill, so the backtest skips such entries.
+    df: one ticker sorted by datetime.
+    """
+    c, h, l = df["close"], df["high"], df["low"]
+    day = pd.to_datetime(df["datetime"]).dt.normalize()
+    prev_close = day.map(c.groupby(day).last().shift(1))
+    move = c / prev_close - 1
+    tol = 1 - 1e-4
+    up = (c >= h * tol) & (move >= config.LOCK_MIN_DAY_MOVE)
+    dn = (c * tol <= l) & (move <= -config.LOCK_MIN_DAY_MOVE)
+    return pd.Series(np.where(up, 1, np.where(dn, -1, 0)), index=df.index, dtype="int8")
+
+
 def per_ticker_indicators(raw: pd.DataFrame) -> pd.DataFrame:
     """Indicators for every ticker in a long frame; keeps ticker/datetime/close."""
     raw = raw.sort_values(["ticker", "datetime"]).reset_index(drop=True)
     parts = []
     for _, g in raw.groupby("ticker", sort=False):
         ind = indicators(g)
+        ind["locked"] = circuit_lock(g)
         parts.append(pd.concat([g[["ticker", "datetime", "close"]], ind], axis=1))
     out = pd.concat(parts, ignore_index=True)
     num = out.columns.difference(["ticker", "datetime"])

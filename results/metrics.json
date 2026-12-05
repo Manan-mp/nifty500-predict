@@ -145,22 +145,77 @@
    },
    "backtest": {
     "strategy": {
-     "cumulative_return": -0.23301012614890526,
-     "sharpe": -32.89011117229061,
-     "max_drawdown": -0.2397089046248233,
-     "n_trades": 22803,
-     "n_long": 17977,
-     "n_short": 4826,
-     "win_rate": 0.3266236898653686,
-     "avg_trade_net": -0.0007590893838620212
+     "cumulative_return": -0.08014061047986998,
+     "sharpe": -30.711331427835557,
+     "max_drawdown": -0.08016270986015595,
+     "n_trades": 22761,
+     "n_long": 17938,
+     "n_short": 4823,
+     "n_blocked_circuit": 42,
+     "win_rate": 0.3264355696146918,
+     "avg_trade_net": -0.0007644608880609287,
+     "avg_exposure": 0.17093990755007704
     },
     "buy_hold": {
      "cumulative_return": 0.0058358337199238,
-     "sharpe": 1.6528010071153054,
+     "sharpe": 1.6528010071153012,
      "max_drawdown": -0.01746078744106694
     },
     "cost_per_side": 0.0005,
-    "threshold": 0.5
+    "threshold": 0.5,
+    "max_weight": 0.01,
+    "permutation": {
+     "draws": 200,
+     "random_stocks": {
+      "median": -0.10163565066275498,
+      "q05": -0.10454394400480659,
+      "q95": -0.09884839664065066,
+      "p_value": 0.004975124378109453
+     },
+     "random_sign": {
+      "median": -0.10522849469463696,
+      "q05": -0.10925177203598727,
+      "q95": -0.10078751506490216,
+      "p_value": 0.004975124378109453
+     }
+    },
+    "max_weight_search_val": [
+     {
+      "max_weight": 0.01,
+      "sharpe": -15.822980624165584,
+      "cumulative_return": -0.04439881125438039,
+      "max_drawdown": -0.05041013890873547,
+      "avg_exposure": 0.15370942812983
+     },
+     {
+      "max_weight": 0.02,
+      "sharpe": -19.54149745213088,
+      "cumulative_return": -0.05636741409466628,
+      "max_drawdown": -0.06180739324101214,
+      "avg_exposure": 0.18553323029366306
+     },
+     {
+      "max_weight": 0.05,
+      "sharpe": -24.23073969110361,
+      "cumulative_return": -0.07430549608950932,
+      "max_drawdown": -0.07986415549378312,
+      "avg_exposure": 0.23199381761978366
+     },
+     {
+      "max_weight": 0.1,
+      "sharpe": -26.747848362020612,
+      "cumulative_return": -0.09107029641836284,
+      "max_drawdown": -0.09724235364898326,
+      "avg_exposure": 0.2735703245749614
+     },
+     {
+      "max_weight": 0.2,
+      "sharpe": -26.611526833886135,
+      "cumulative_return": -0.1061029558381047,
+      "max_drawdown": -0.11288420540039923,
+      "avg_exposure": 0.31839258114374036
+     }
+    ]
    },
    "lgbm_best_iteration": 75,
    "feature_importance_top20": {
@@ -186,8 +241,8 @@
     "htf1d_atr_pct": 0.0016928197010971104
    },
    "seconds": {
-    "lgbm": 68.9,
-    "total": 89.9
+    "lgbm": 66.9,
+    "total": 92.9
    }
   },
   "15m": {
@@ -335,22 +390,77 @@
    },
    "backtest": {
     "strategy": {
-     "cumulative_return": -0.07392166753674123,
-     "sharpe": -11.508867430642953,
-     "max_drawdown": -0.08111697503477389,
-     "n_trades": 15567,
-     "n_long": 10134,
-     "n_short": 5433,
-     "win_rate": 0.37675852765465406,
-     "avg_trade_net": -0.0009645207613801516
+     "cumulative_return": -0.042978721319049784,
+     "sharpe": -17.415360763038823,
+     "max_drawdown": -0.03925685294240866,
+     "n_trades": 15538,
+     "n_long": 10119,
+     "n_short": 5419,
+     "n_blocked_circuit": 29,
+     "win_rate": 0.3770111983524263,
+     "avg_trade_net": -0.0009577646160437443,
+     "avg_exposure": 0.24120603015075376
     },
     "buy_hold": {
      "cumulative_return": 0.005791137126041734,
-     "sharpe": 1.8004375862431654,
+     "sharpe": 1.8004375862431639,
      "max_drawdown": -0.015346344868266693
     },
     "cost_per_side": 0.0005,
-    "threshold": 0.5
+    "threshold": 0.5,
+    "max_weight": 0.01,
+    "permutation": {
+     "draws": 200,
+     "random_stocks": {
+      "median": -0.04662199302637854,
+      "q05": -0.04893531844858644,
+      "q95": -0.044289555407808635,
+      "p_value": 0.009950248756218905
+     },
+     "random_sign": {
+      "median": -0.047073404373717764,
+      "q05": -0.05114078494636545,
+      "q95": -0.04257625467202389,
+      "p_value": 0.0845771144278607
+     }
+    },
+    "max_weight_search_val": [
+     {
+      "max_weight": 0.01,
+      "sharpe": -9.090113232396465,
+      "cumulative_return": -0.0331106244193522,
+      "max_drawdown": -0.03688007828375439,
+      "avg_exposure": 0.19898989898989902
+     },
+     {
+      "max_weight": 0.02,
+      "sharpe": -10.812866960671354,
+      "cumulative_return": -0.03989240366734781,
+      "max_drawdown": -0.04376768756746896,
+      "avg_exposure": 0.22282828282828282
+     },
+     {
+      "max_weight": 0.05,
+      "sharpe": -14.065216257313839,
+      "cumulative_return": -0.05326055665127527,
+      "max_drawdown": -0.058066744784708746,
+      "avg_exposure": 0.2601010101010101
+     },
+     {
+      "max_weight": 0.1,
+      "sharpe": -16.726897289462926,
+      "cumulative_return": -0.06845497616084228,
+      "max_drawdown": -0.07479463121370733,
+      "avg_exposure": 0.2914141414141414
+     },
+     {
+      "max_weight": 0.2,
+      "sharpe": -18.702452023426847,
+      "cumulative_return": -0.09025496349345985,
+      "max_drawdown": -0.09957573704018274,
+      "avg_exposure": 0.3252525252525253
+     }
+    ]
    },
    "lgbm_best_iteration": 37,
    "feature_importance_top20": {
@@ -376,8 +486,8 @@
     "sector": 0.0018131026068164164
    },
    "seconds": {
-    "lgbm": 20.9,
-    "total": 37.9
+    "lgbm": 21.7,
+    "total": 42.1
    }
   },
   "1h": {
@@ -525,22 +635,77 @@
    },
    "backtest": {
     "strategy": {
-     "cumulative_return": 0.07960633377908177,
-     "sharpe": 1.2346217720446322,
-     "max_drawdown": -0.11264325927847807,
-     "n_trades": 39926,
-     "n_long": 24607,
-     "n_short": 15319,
-     "win_rate": 0.4912337824976206,
-     "avg_trade_net": 2.316749810101722e-05
+     "cumulative_return": 0.026808887227122824,
+     "sharpe": 0.6147359714566397,
+     "max_drawdown": -0.07962909913641114,
+     "n_trades": 39660,
+     "n_long": 24401,
+     "n_short": 15259,
+     "n_blocked_circuit": 266,
+     "win_rate": 0.4913514876449824,
+     "avg_trade_net": 1.2597272818828668e-05,
+     "avg_exposure": 0.15218749999999998
     },
     "buy_hold": {
-     "cumulative_return": -0.010539166447367854,
-     "sharpe": -0.11232995785098068,
-     "max_drawdown": -0.12560758644954662
+     "cumulative_return": -0.010539166447367743,
+     "sharpe": -0.11232995785098004,
+     "max_drawdown": -0.1256075864495464
     },
     "cost_per_side": 0.0005,
-    "threshold": 0.5
+    "threshold": 0.5,
+    "max_weight": 0.01,
+    "permutation": {
+     "draws": 200,
+     "random_stocks": {
+      "median": -0.03330752329164338,
+      "q05": -0.04038708713162302,
+      "q95": -0.024657517025537746,
+      "p_value": 0.004975124378109453
+     },
+     "random_sign": {
+      "median": -0.1059109582303579,
+      "q05": -0.11969546211211694,
+      "q95": -0.09205296825028439,
+      "p_value": 0.004975124378109453
+     }
+    },
+    "max_weight_search_val": [
+     {
+      "max_weight": 0.01,
+      "sharpe": 0.8612864016190099,
+      "cumulative_return": 0.06030694939011494,
+      "max_drawdown": -0.07330385500603365,
+      "avg_exposure": 0.19816326530612247
+     },
+     {
+      "max_weight": 0.02,
+      "sharpe": 0.8471473212401383,
+      "cumulative_return": 0.06022623796477711,
+      "max_drawdown": -0.07263040886035965,
+      "avg_exposure": 0.21319727891156462
+     },
+     {
+      "max_weight": 0.05,
+      "sharpe": 0.6709251800342568,
+      "cumulative_return": 0.04640736095361975,
+      "max_drawdown": -0.07560310088930866,
+      "avg_exposure": 0.2305442176870748
+     },
+     {
+      "max_weight": 0.1,
+      "sharpe": 0.638756545132939,
+      "cumulative_return": 0.0444821017087802,
+      "max_drawdown": -0.08746380020559485,
+      "avg_exposure": 0.24530612244897962
+     },
+     {
+      "max_weight": 0.2,
+      "sharpe": 0.6322215113985415,
+      "cumulative_return": 0.0454867023379848,
+      "max_drawdown": -0.09564649314662943,
+      "avg_exposure": 0.2636734693877551
+     }
+    ]
    },
    "lgbm_best_iteration": 58,
    "feature_importance_top20": {
@@ -566,8 +731,8 @@
     "sector": 0.0013596747691767253
    },
    "seconds": {
-    "lgbm": 60.9,
-    "total": 77.3
+    "lgbm": 60.4,
+    "total": 80.1
    }
   },
   "1d": {
@@ -715,22 +880,77 @@
    },
    "backtest": {
     "strategy": {
-     "cumulative_return": 3.4258953520643445,
-     "sharpe": 2.9925595166118923,
-     "max_drawdown": -0.23234847266971326,
-     "n_trades": 11729,
-     "n_long": 4163,
-     "n_short": 7566,
-     "win_rate": 0.5323556995481286,
-     "avg_trade_net": 0.0026937065259750007
+     "cumulative_return": 0.3291970837528466,
+     "sharpe": 1.5380443622154554,
+     "max_drawdown": -0.0721567095193677,
+     "n_trades": 11567,
+     "n_long": 4033,
+     "n_short": 7534,
+     "n_blocked_circuit": 162,
+     "win_rate": 0.5308204374513703,
+     "avg_trade_net": 0.0025045968622631736,
+     "avg_exposure": 0.34492753623188405
     },
     "buy_hold": {
      "cumulative_return": 0.08770014393555603,
-     "sharpe": 0.4685319231770498,
-     "max_drawdown": -0.14292881270621993
+     "sharpe": 0.4685319231770496,
+     "max_drawdown": -0.14292881270621982
     },
     "cost_per_side": 0.0005,
-    "threshold": 0.5
+    "threshold": 0.5,
+    "max_weight": 0.2,
+    "permutation": {
+     "draws": 200,
+     "random_stocks": {
+      "median": 0.06125059974805025,
+      "q05": -0.050069859538898434,
+      "q95": 0.16944838259661418,
+      "p_value": 0.004975124378109453
+     },
+     "random_sign": {
+      "median": -0.11991288547789425,
+      "q05": -0.26703332796512874,
+      "q95": 0.07266615550890689,
+      "p_value": 0.004975124378109453
+     }
+    },
+    "max_weight_search_val": [
+     {
+      "max_weight": 0.01,
+      "sharpe": 1.9114174467751122,
+      "cumulative_return": 0.253060977528512,
+      "max_drawdown": -0.06294629645014316,
+      "avg_exposure": 0.13497093023255813
+     },
+     {
+      "max_weight": 0.02,
+      "sharpe": 1.989996543700901,
+      "cumulative_return": 0.32290236596371336,
+      "max_drawdown": -0.07513293814745581,
+      "avg_exposure": 0.17645348837209304
+     },
+     {
+      "max_weight": 0.05,
+      "sharpe": 2.149826932873836,
+      "cumulative_return": 0.4804347250961356,
+      "max_drawdown": -0.07201740585933025,
+      "avg_exposure": 0.25319767441860463
+     },
+     {
+      "max_weight": 0.1,
+      "sharpe": 2.1987520987828244,
+      "cumulative_return": 0.7811238510078917,
+      "max_drawdown": -0.07880550750259863,
+      "avg_exposure": 0.3325581395348837
+     },
+     {
+      "max_weight": 0.2,
+      "sharpe": 2.3305892611159247,
+      "cumulative_return": 1.073479387382171,
+      "max_drawdown": -0.11467488499552192,
+      "avg_exposure": 0.42441860465116277
+     }
+    ]
    },
    "lgbm_best_iteration": 83,
    "feature_importance_top20": {
@@ -756,16 +976,16 @@
     "vol_20": 0.003257921782455695
    },
    "seconds": {
-    "lgbm": 29.3,
-    "total": 36.5
+    "lgbm": 31.0,
+    "total": 40.4
    }
   }
  },
  "mode": "full",
- "generated_at": "2026-12-06T02:12:41",
+ "generated_at": "2026-12-06T03:04:18",
  "label_rule": "Up if next return > 0.5 x ATR%, Down if < -0.5 x ATR%, else Neutral",
  "cost_per_side": 0.0005,
- "last_run_seconds": 242.0,
+ "last_run_seconds": 255.9,
  "last_run_timeframes": [
   "5m",
   "15m",
