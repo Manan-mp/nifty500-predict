@@ -1,11 +1,14 @@
 .venv/
+# .venv may be a symlink to an external venv; a trailing slash does not match symlinks
+.venv
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .pytest_cache/
 .DS_Store
 logs/
-models/
+# trained models (top level only; src/models/ is source code)
+/models/
 # downloaded market data (re-created by `python -m src.data`); the universe list is shipped
 data/*
 !data/nifty500.csv
