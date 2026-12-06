@@ -27,12 +27,6 @@ log = logging.getLogger(__name__)
 _CACHE_TTL = 300  # seconds: avoid re-downloading on every click
 _cache: dict = {}
 
-INDICATOR_LABELS = {
-    "rsi_14": "RSI(14)", "macd_hist": "MACD hist / close", "bb_pctb": "Bollinger %B",
-    "atr_pct": "ATR(14) %", "dist_ema20": "Distance from EMA20", "dist_ema50": "Distance from EMA50",
-    "volume_z": "Volume z-score (20)", "ret_1": "Last candle return",
-}
-
 
 # --------------------------------------------------------------------------- models
 def models_dir(quick: bool | None = None):
@@ -126,8 +120,6 @@ def predict(ticker: str, tf: str, quick: bool | None = None) -> dict:
     _, meta, cal = load_model(tf, quick)
     s = _score(rows, tf, quick).iloc[0]
     r = rows.iloc[0]
-    ind = {INDICATOR_LABELS[k]: float(r[k]) for k in INDICATOR_LABELS}
-    ind["RSI(14)"] = (ind["RSI(14)"] + 0.5) * 100      # back to the usual 0-100 scale
     return {
         "ticker": ticker, "timeframe": tf,
         "candle_time": str(pd.Timestamp(r["datetime"])), "close": float(r["close"]),
@@ -135,7 +127,6 @@ def predict(ticker: str, tf: str, quick: bool | None = None) -> dict:
         "confidence": float(s["confidence"]), "threshold": cal.threshold,
         "probabilities": {"Down": float(s["p_down"]), "Neutral": float(s["p_neutral"]),
                           "Up": float(s["p_up"])},
-        "indicators": ind,
     }
 
 

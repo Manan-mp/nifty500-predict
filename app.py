@@ -73,15 +73,13 @@ def prob_chart(r: dict) -> go.Figure:
 
 def run_predict(ticker: str, tf: str):
     if not ticker:
-        return "<p>Pick a stock first.</p>", None, None
+        return "<p>Pick a stock first.</p>", None
     try:
         r = P.predict(ticker, tf, QUICK)
     except Exception as e:  # noqa: BLE001
-        return f"<p style='color:#cf222e'>Prediction failed: {e}</p>", None, None
-    ind = pd.DataFrame({"Indicator": list(r["indicators"]),
-                        "Value": [f"{v:.2f}" if k == "RSI(14)" else f"{v:.4f}"
-                                  for k, v in r["indicators"].items()]})
-    return signal_card(r), prob_chart(r), ind
+        return f"<p style='color:#cf222e'>Prediction failed: {e}</p>", None
+    # Core principle: the user gets the prediction only, no candlesticks or indicators.
+    return signal_card(r), prob_chart(r)
 
 
 # --------------------------------------------------------------------------- tab 2
@@ -169,12 +167,10 @@ def build_app() -> gr.Blocks:
                 tf = gr.Radio(config.TIMEFRAMES, value="1d", label="Timeframe", scale=2)
                 btn = gr.Button("Predict", variant="primary", scale=1)
             card = gr.HTML()
-            with gr.Row():
-                chart = gr.Plot(label="Probabilities")
-                ind = gr.Dataframe(label="Key indicators (latest closed candle)", interactive=False)
-            btn.click(run_predict, [tk, tf], [card, chart, ind])
-            tk.change(run_predict, [tk, tf], [card, chart, ind])
-            tf.change(run_predict, [tk, tf], [card, chart, ind])
+            chart = gr.Plot(label="Probabilities")
+            btn.click(run_predict, [tk, tf], [card, chart])
+            tk.change(run_predict, [tk, tf], [card, chart])
+            tf.change(run_predict, [tk, tf], [card, chart])
         with gr.Tab("Market Scanner"):
             with gr.Row():
                 stf = gr.Radio(config.TIMEFRAMES, value="1d", label="Timeframe")
@@ -200,7 +196,7 @@ def build_app() -> gr.Blocks:
             demo.load(perf_images, [ptf], [im1, im2, im3])
         gr.Markdown("---\n" + DISCLAIMER)
         if default:
-            demo.load(run_predict, [tk, tf], [card, chart, ind])
+            demo.load(run_predict, [tk, tf], [card, chart])
     return demo
 
 
