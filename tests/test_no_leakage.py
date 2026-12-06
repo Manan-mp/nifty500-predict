@@ -98,7 +98,7 @@ def test_higher_timeframe_uses_only_closed_candles(tf):
 
 @pytest.mark.parametrize("tf", ["5m", "1h"])
 def test_htf_values_match_closed_candle(tf):
-    """The merged HTF ret_1 equals the log return of the last fully closed HTF candle."""
+    """The merged HTF r_lag0 equals the log return of the last fully closed HTF candle."""
     frames, ctx = make_data(tf)
     df = build(tf, frames, ctx)
     h = config.HIGHER_TF[tf][0]
@@ -107,7 +107,7 @@ def test_htf_values_match_closed_candle(tf):
     look = hraw.set_index(["ticker", "datetime"])["ret_1"]
     src = pd.to_datetime(df[htf_prefix(h) + "src_time"])
     expected = look.reindex(list(zip(df["ticker"], src))).to_numpy()
-    np.testing.assert_allclose(df[htf_prefix(h) + "ret_1"].to_numpy(), expected, rtol=1e-4, atol=1e-6)
+    np.testing.assert_allclose(df[htf_prefix(h) + "r_lag0"].to_numpy(), expected, rtol=1e-4, atol=1e-6)
 
 
 @pytest.mark.parametrize("tf", config.TIMEFRAMES)
@@ -180,3 +180,34 @@ def test_walkforward_folds_are_ordered_with_gaps():
         assert ts[idx["train"]].max() < ts[idx["val"]].min() and ts[idx["val"]].max() < ts[idx["test"]].min()
     assert folds[-1]["test_end"] == ts.iloc[-1]
     assert pos[folds[0]["test_start"]] == 1000
+
+
+def test_model_inputs_are_raw_only():
+    """Core principle: no candlestick bars (open/high/low) and no precomputed indicators."""
+    import config
+    from src.features import feature_columns
+
+    banned = ("rsi", "macd", "bb_", "atr", "ema", "vol_20", "volume_z", "hl_range", "open",
+              "high", "low", "rel_ret")
+    for tf in config.TIMEFRAMES:
+        cols = feature_columns(tf)
+        assert not [c for c in cols if any(b in c for b in banned)], tf
+        raw = [c for c in cols if not c.startswith(("tod_", "dow_", "vix_"))]
+        assert all("r_lag" in c or "dv_lag" in c for c in raw), raw
+
+
+def test_raw_features_ignore_high_low():
+    """Changing open/high/low must not change any model input."""
+    import config
+    from src.features import raw_features
+
+    n = 40
+    rng = np.random.default_rng(0)
+    c = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
+    df = pd.DataFrame({"close": c, "volume": rng.integers(1000, 5000, n).astype(float),
+                       "open": c, "high": c * 1.01, "low": c * 0.99})
+    a = raw_features(df)
+    b = raw_features(df.assign(open=c * 0.9, high=c * 1.5, low=c * 0.5))
+    pd.testing.assert_frame_equal(a, b)
+    assert list(a.columns)[:config.RAW_RET_LAGS] == [f"r_lag{i}" for i in range(config.RAW_RET_LAGS)]
+    assert np.isclose(a["r_lag1"].iloc[5], np.log(c[4] / c[3]))

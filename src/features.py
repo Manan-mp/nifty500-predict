@@ -1,4 +1,10 @@
-"""Scale-free features, market context, multi-timeframe merge and labels.
+"""Raw-input features, market context, multi-timeframe merge and labels.
+
+Core principle: the model never sees candlestick bars (open/high/low) or precomputed
+indicators. Its inputs are only close-to-close returns and volume changes of past candles
+(each lag separately, so the model finds its own patterns), the same for Nifty 50 and India
+VIX, time of day / week, and sector. High/low are used outside the model only: for the
+label's volatility band (ATR) and for circuit-lock detection in the backtest.
 
 Timestamps are candle START times (IST, tz-naive). A row's features use that candle's
 close, so they are known when the candle closes. The label is the direction of the
@@ -15,14 +21,12 @@ import pandas as pd
 
 import config
 
-BASE_FEATURES = (
-    [f"ret_{k}" for k in config.RET_LAGS]
-    + ["rsi_14", "macd_hist", "bb_pctb", "atr_pct", "vol_20", "volume_z",
-       "hl_range", "dist_ema20", "dist_ema50"]
-)
-HTF_FEATURES = ["ret_1", "ret_3", "ret_6", "rsi_14", "macd_hist", "bb_pctb",
-                "atr_pct", "vol_20", "volume_z", "dist_ema20", "dist_ema50"]
-CONTEXT_FEATURES = ["mkt_ret_1", "mkt_ret_6", "mkt_rsi", "vix_level", "vix_chg", "rel_ret_1"]
+# r_lag{i}: log close return of the candle i steps back (lag0 = the latest closed candle)
+# dv_lag{i}: change in log(1 + volume) of the candle i steps back
+BASE_FEATURES = ([f"r_lag{i}" for i in range(config.RAW_RET_LAGS)]
+                 + [f"dv_lag{i}" for i in range(config.RAW_VOL_LAGS)])
+HTF_FEATURES = [f"r_lag{i}" for i in range(config.RAW_HTF_LAGS)] + ["dv_lag0"]
+CONTEXT_FEATURES = [f"mkt_r_lag{i}" for i in range(config.RAW_MKT_LAGS)] + ["vix_level", "vix_chg"]
 # `locked` (+1 upper circuit, -1 lower circuit, 0 free) is for the backtest only, never a feature.
 META_COLS = ["ticker", "datetime", "sector", "close", "fwd_ret", "label", "locked"]
 
@@ -42,44 +46,25 @@ def feature_columns(tf: str) -> list[str]:
     return cols
 
 
-# --------------------------------------------------------------------------- indicators
-def _ema(s: pd.Series, span: int) -> pd.Series:
-    return s.ewm(span=span, adjust=False, min_periods=span).mean()
-
-
-def indicators(df: pd.DataFrame) -> pd.DataFrame:
-    """Per-ticker technical indicators. df: one ticker sorted by datetime."""
-    c, h, l, v = df["close"], df["high"], df["low"], df["volume"]
-    lc = np.log(c)
+# --------------------------------------------------------------------------- raw inputs
+def raw_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Per-ticker model inputs from close and volume only. df: one ticker sorted by datetime."""
+    r = np.log(df["close"]).diff()
+    dv = np.log1p(df["volume"].clip(lower=0)).diff()
     out = pd.DataFrame(index=df.index)
-    for k in config.RET_LAGS:
-        out[f"ret_{k}"] = lc.diff(k)
+    for i in range(config.RAW_RET_LAGS):
+        out[f"r_lag{i}"] = r.shift(i)
+    for i in range(config.RAW_VOL_LAGS):
+        out[f"dv_lag{i}"] = dv.shift(i)
+    return out
 
-    delta = c.diff()
-    gain = delta.clip(lower=0).ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
-    loss = (-delta.clip(upper=0)).ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
-    rsi = 100 - 100 / (1 + gain / loss.replace(0, np.nan))
-    rsi = rsi.where(~(loss == 0) | gain.isna(), 100.0)
-    out["rsi_14"] = rsi / 100 - 0.5
 
-    macd = _ema(c, 12) - _ema(c, 26)
-    out["macd_hist"] = (macd - macd.ewm(span=9, adjust=False, min_periods=9).mean()) / c
-
-    ma20, sd20 = c.rolling(20).mean(), c.rolling(20).std()
-    out["bb_pctb"] = ((c - (ma20 - 2 * sd20)) / (4 * sd20)).where(sd20 > 0, 0.5)
-
+def label_atr_pct(df: pd.DataFrame) -> pd.Series:
+    """ATR(14) / close: sets the label's Neutral band. NOT a model input."""
+    c, h, l = df["close"], df["high"], df["low"]
     prev_c = c.shift(1)
     tr = pd.concat([h - l, (h - prev_c).abs(), (l - prev_c).abs()], axis=1).max(axis=1)
-    out["atr_pct"] = tr.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean() / c
-
-    out["vol_20"] = out["ret_1"].rolling(20).std()
-    lv = np.log1p(v.clip(lower=0))
-    m, s = lv.rolling(20).mean(), lv.rolling(20).std()
-    out["volume_z"] = ((lv - m) / s).where(s > 1e-9, 0.0)
-    out["hl_range"] = (h - l) / c
-    out["dist_ema20"] = c / _ema(c, 20) - 1
-    out["dist_ema50"] = c / _ema(c, 50) - 1
-    return out
+    return tr.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean() / c
 
 
 def time_features(dt: pd.Series, tf: str) -> pd.DataFrame:
@@ -112,12 +97,14 @@ def circuit_lock(df: pd.DataFrame) -> pd.Series:
     return pd.Series(np.where(up, 1, np.where(dn, -1, 0)), index=df.index, dtype="int8")
 
 
-def per_ticker_indicators(raw: pd.DataFrame) -> pd.DataFrame:
-    """Indicators for every ticker in a long frame; keeps ticker/datetime/close."""
+def per_ticker_features(raw: pd.DataFrame) -> pd.DataFrame:
+    """Raw inputs for every ticker in a long frame, plus label/backtest helpers
+    (_atr_pct, locked) that are never model inputs. Keeps ticker/datetime/close."""
     raw = raw.sort_values(["ticker", "datetime"]).reset_index(drop=True)
     parts = []
     for _, g in raw.groupby("ticker", sort=False):
-        ind = indicators(g)
+        ind = raw_features(g)
+        ind["_atr_pct"] = label_atr_pct(g)
         ind["locked"] = circuit_lock(g)
         parts.append(pd.concat([g[["ticker", "datetime", "close"]], ind], axis=1))
     out = pd.concat(parts, ignore_index=True)
@@ -128,16 +115,13 @@ def per_ticker_indicators(raw: pd.DataFrame) -> pd.DataFrame:
 
 # --------------------------------------------------------------------------- context
 def market_context(context: pd.DataFrame) -> pd.DataFrame:
-    """Nifty 50 return/RSI and India VIX level/change, indexed by candle start time."""
-    nifty = context[context["ticker"] == config.CONTEXT_TICKERS["nifty"]]
+    """Nifty 50 one-candle returns (lags) and India VIX close level/change, by candle start."""
+    nifty = context[context["ticker"] == config.CONTEXT_TICKERS["nifty"]].sort_values("datetime")
     vix = context[context["ticker"] == config.CONTEXT_TICKERS["vix"]]
-    ni = indicators(nifty.sort_values("datetime").reset_index(drop=True))
-    n = pd.DataFrame({
-        "datetime": nifty.sort_values("datetime")["datetime"].to_numpy(),
-        "mkt_ret_1": ni["ret_1"].to_numpy(),
-        "mkt_ret_6": ni["ret_6"].to_numpy(),
-        "mkt_rsi": ni["rsi_14"].to_numpy(),
-    })
+    r = np.log(nifty["close"].reset_index(drop=True)).diff()
+    n = pd.DataFrame({"datetime": nifty["datetime"].to_numpy()})
+    for i in range(config.RAW_MKT_LAGS):
+        n[f"mkt_r_lag{i}"] = r.shift(i).to_numpy()
     v = vix.sort_values("datetime")
     vv = pd.DataFrame({
         "datetime": v["datetime"].to_numpy(),
@@ -150,8 +134,8 @@ def market_context(context: pd.DataFrame) -> pd.DataFrame:
 
 
 def htf_context(htf_raw: pd.DataFrame, htf: str) -> pd.DataFrame:
-    """HTF indicators shifted by ONE HTF candle per ticker (only closed candles)."""
-    ind = per_ticker_indicators(htf_raw)
+    """HTF raw inputs shifted by ONE HTF candle per ticker (only closed candles)."""
+    ind = per_ticker_features(htf_raw)
     keep = ["ticker", "datetime"] + HTF_FEATURES
     ind = ind[keep].copy()
     g = ind.groupby("ticker", sort=False)
@@ -196,13 +180,12 @@ def build_features(
     """
     raw, context = _ns(raw), _ns(context)
     htf_raw = {h: _ns(v) for h, v in htf_raw.items()}
-    df = per_ticker_indicators(raw)
+    df = per_ticker_features(raw)
     df = pd.concat([df, time_features(df["datetime"], tf)], axis=1)
 
     ctx = market_context(context)
     df = pd.merge_asof(df.sort_values("datetime"), ctx.sort_values("datetime"),
                        on="datetime", direction="backward")
-    df["rel_ret_1"] = df["ret_1"] - df["mkt_ret_1"]
 
     for h in config.HIGHER_TF[tf]:
         hc = htf_context(htf_raw[h], h).sort_values("datetime")
@@ -216,7 +199,7 @@ def build_features(
     # label: direction of the next candle relative to 0.5 * ATR%
     nxt = df.groupby("ticker", sort=False)["close"].shift(-1)
     df["fwd_ret"] = nxt / df["close"] - 1
-    thr = config.LABEL_ATR_MULT * df["atr_pct"]
+    thr = config.LABEL_ATR_MULT * df["_atr_pct"]
     label = np.where(df["fwd_ret"] > thr, 2, np.where(df["fwd_ret"] < -thr, 0, 1))
     df["label"] = np.where(df["fwd_ret"].isna(), -1, label).astype("int64")
 
@@ -224,7 +207,7 @@ def build_features(
 
     feats = feature_columns(tf)
     src_cols = [htf_prefix(h) + "src_time" for h in config.HIGHER_TF[tf]]
-    df = df.dropna(subset=feats)
+    df = df.dropna(subset=feats + ["_atr_pct"])
     if training:
         df = df[df["label"] >= 0]
     cols = META_COLS + feats + (src_cols if keep_src_time else [])

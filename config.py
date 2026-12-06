@@ -67,14 +67,19 @@ PERIODS_PER_YEAR = {"5m": 75 * 252, "15m": 25 * 252, "1h": 7 * 252, "1d": 252}
 LIVE_PERIODS = {"5m": "5d", "15m": "1mo", "1h": "6mo", "1d": "2y"}
 
 # --------------------------------------------------------------------------- features / labels
-RET_LAGS = [1, 3, 6, 12]
+# Model inputs are raw: one-candle close returns and volume changes, each lag separately.
+RAW_RET_LAGS = 12              # r_lag0 .. r_lag11
+RAW_VOL_LAGS = 6               # dv_lag0 .. dv_lag5
+RAW_MKT_LAGS = 6               # Nifty one-candle returns, lags 0..5
+RAW_HTF_LAGS = 3               # higher-timeframe closed-candle returns, lags 0..2
 LABEL_ATR_MULT = 0.5          # thr = 0.5 * ATR% at time t
 CLASSES = ["Down", "Neutral", "Up"]   # label ids 0, 1, 2
 
 # --------------------------------------------------------------------------- splits
 TRAIN_FRAC, VAL_FRAC = 0.70, 0.15  # test = remainder
-# Candles left empty between splits. Covers the longest indicator look-back (EMA50)
-# plus the 1-candle label horizon, so no row in one split shares data with another.
+# Candles left empty between splits. Covers the longest look-back (12 return lags, the
+# label's ATR(14), 6 market lags) plus the 1-candle label horizon with a wide margin, so no
+# row in one split shares data with another.
 SPLIT_GAP = 64
 
 # --------------------------------------------------------------------------- models

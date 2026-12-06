@@ -30,7 +30,7 @@ tuned on validation data. Below the threshold, the app shows "No signal".
 flowchart LR
     A[Nifty 500 list<br/>niftyindices.com / NSE] --> B[yfinance batched download<br/>5m · 15m · 1h · 1d<br/>+ Nifty 50 + India VIX]
     B --> C[(Parquet cache<br/>data/raw_tf.parquet)]
-    C --> D[Features<br/>returns, RSI, MACD, BB, ATR,<br/>volume z, EMA distance, time,<br/>market context, sector]
+    C --> D[Raw inputs only<br/>past close returns, volume changes,<br/>Nifty returns, VIX, time, sector<br/>no OHLC bars, no indicators]
     C --> E[Higher-timeframe context<br/>1h / 1d, closed candles only]
     D --> F[Labels<br/>Up / Down / Neutral<br/>vs 0.5 × ATR%]
     E --> F
@@ -67,19 +67,25 @@ Yahoo intraday data for NSE can be **delayed by about 15 minutes**, and the app 
 
 ## 3. Features
 
-All features are **scale-free** (returns, ratios, z-scores), so a ₹50 stock and a ₹50,000 stock
-look alike to the model.
+**Core principle: the model predicts without seeing candlesticks or precomputed indicators.**
+It never gets open/high/low bars, RSI, MACD, Bollinger bands, moving averages or any other
+indicator. It sees only raw close-to-close returns and volume changes of past candles, each
+lag as its own input, and learns its own patterns from them. The app and API follow the same
+rule: they show the prediction only. All inputs are scale-free, so a ₹50 stock and a
+₹50,000 stock look alike to the model.
 
 | Group | Features |
 |---|---|
-| Returns | log returns over 1, 3, 6 and 12 candles |
-| Momentum and trend | RSI(14), MACD histogram / close, distance from EMA20 and EMA50 |
-| Volatility | ATR(14) / close, 20-candle return volatility, (high − low) / close, Bollinger %B |
-| Volume | z-score of log volume over 20 candles |
+| Returns | one-candle log close return for each of the last 12 candles (`r_lag0` … `r_lag11`) |
+| Volume | one-candle change in log(1 + volume) for each of the last 6 candles (`dv_lag0` … `dv_lag5`) |
 | Time | time of day (intraday) and day of week, sine/cosine encoded |
-| Market context | Nifty 50 1- and 6-candle return and RSI, India VIX level and change, stock return minus Nifty return |
+| Market context | Nifty 50 one-candle return for each of the last 6 candles, India VIX close level and change |
 | Sector | industry as a LightGBM categorical feature |
-| Multi-timeframe | 5m and 15m get the indicators above from **1h and 1d**; 1h gets them from **1d** |
+| Multi-timeframe | 5m and 15m also get the last 3 closed-candle returns and the latest volume change from **1h and 1d**; 1h gets them from **1d** |
+
+High and low prices are used outside the model only: for the label's Neutral band (0.5 ×
+ATR, part of the target definition) and to detect circuit-locked candles in the backtest.
+`tests/test_no_leakage.py` checks that no indicator or OHLC-derived input reaches the model.
 
 ## 4. Models
 
@@ -96,7 +102,7 @@ purpose. The project stops at the baseline and LightGBM (see Future work).
 
 * **Time splits, never shuffled.** Unique timestamps across all stocks are split 70 / 15 / 15
   (train / val / test), with **64 empty candles between splits**. That covers the longest
-  indicator look-back and the one-candle label horizon.
+  look-back (12 return lags, the label's ATR(14)) and the one-candle label horizon.
 * **Train-only fitting.** The model is fitted on train. Early stopping, calibration and the
   threshold use val. Test is used once, for the final numbers.
 * **Closed higher-timeframe candles only.** Higher-timeframe features are shifted by one candle
@@ -278,7 +284,7 @@ with a public `share=True` link.
 config.py                 settings: timeframes, periods, thresholds, paths, seeds
 src/universe.py           Nifty 500 list (download + cached copy)
 src/data.py               batched yfinance download, IST conversion, parquet cache
-src/features.py           indicators, market context, multi-timeframe merge, labels
+src/features.py           raw inputs (returns, volume), market context, multi-timeframe merge, labels
 src/dataset.py            time-based splits with gaps
 src/models/lgbm.py        global LightGBM model
 src/ensemble.py           temperature scaling and signal definition
