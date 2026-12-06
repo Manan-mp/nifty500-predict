@@ -40,8 +40,8 @@ def render_walkforward(rel: str) -> list[str]:
            f"{config.WF_TEST_FRAC:.0%} of each timeframe's history; each fold retrains on all earlier data "
            "and re-picks threshold and cap on its own validation set; generated "
            f"{w['generated_at']})", "",
-           "| Timeframe | Out-of-sample period | Accuracy (mean ± sd) | Macro-F1 (mean ± sd) | Signal precision | Thresholds per fold | Return | Sharpe | Max drawdown | Buy & hold | Folds beating B&H | p (random stocks) | p (random direction) |",
-           "|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
+           "| Timeframe | Out-of-sample period | Accuracy (mean ± sd) | Macro-F1 (mean ± sd) | Signal precision | Thresholds per fold | Return | Sharpe | Max drawdown | Buy & hold | B&H at same exposure | Folds beating B&H | p (random stocks) | p (random direction) |",
+           "|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for tf in tfs:
         s = w["timeframes"][tf]["summary"]
         o, b = s["oos_strategy"], s["oos_buy_hold"]
@@ -53,7 +53,9 @@ def render_walkforward(rel: str) -> list[str]:
                    f"{s['macro_f1']['mean']:.3f} ± {s['macro_f1']['std']:.3f} | {pct(s['precision']['mean'])} | "
                    f"{', '.join(fmt_thr(t) for t in s['thresholds'])} | "
                    f"{pct(o['cumulative_return'])} | {o['sharpe']:.2f} | {pct(o['max_drawdown'])} | "
-                   f"{pct(b['cumulative_return'])} | {s['folds_beating_buy_hold']}/{s['n_folds']} | {p_rs} | {p_sg} |")
+                   f"{pct(b['cumulative_return'])} | "
+                   f"{pct(s['oos_buy_hold_matched']['cumulative_return']) if 'oos_buy_hold_matched' in s else 'n/a'} | "
+                   f"{s['folds_beating_buy_hold']}/{s['n_folds']} | {p_rs} | {p_sg} |")
     out += ["", "| Timeframe | Walk-forward equity |", "|---|---|"]
     out += [f"| {tf} | ![]({rel}/walkforward_{tf}.png) |" for tf in tfs]
     return out
@@ -93,15 +95,20 @@ def render(m: dict, rel: str) -> str:
     out += ["**Backtest on the test set** (long confident Up, short confident Down, hold one candle, "
             f"{m['cost_per_side'] * 100:.2f}% cost per side, entries on circuit-locked candles skipped, "
             "each position capped at a share of capital picked on validation)", "",
-            "| Timeframe | Cap per position | Trades | Skipped (circuit) | Avg exposure | Win rate | Strategy return | Strategy Sharpe | Max drawdown | Buy & hold return | Buy & hold Sharpe |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+            "| Timeframe | Cap per position | Trades | Skipped (circuit) | Avg exposure | Win rate | Strategy return | Strategy Sharpe | Max drawdown | Buy & hold return | Buy & hold Sharpe | Buy & hold at same exposure |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for tf in tfs:
         b = m["timeframes"][tf]["backtest"]
         s, h = b["strategy"], b["buy_hold"]
+        hm = b.get("buy_hold_matched")
         cap = pct(b["max_weight"]) if b.get("max_weight") else "none"
         out.append(f"| {tf} | {cap} | {s['n_trades']:,} | {s.get('n_blocked_circuit', 0):,} | "
                    f"{pct(s.get('avg_exposure'))} | {pct(s['win_rate'])} | {pct(s['cumulative_return'])} | "
-                   f"{s['sharpe']:.2f} | {pct(s['max_drawdown'])} | {pct(h['cumulative_return'])} | {h['sharpe']:.2f} |")
+                   f"{s['sharpe']:.2f} | {pct(s['max_drawdown'])} | {pct(h['cumulative_return'])} | {h['sharpe']:.2f} | "
+                   f"{pct(hm['cumulative_return']) if hm else 'n/a'} |")
+    out += ["", "\"Buy & hold at same exposure\" scales buy & hold down to the strategy's average share "
+            "of capital in use, so a mostly-in-cash strategy is compared with an equally small "
+            "market position (same Sharpe as buy & hold, smaller return and drawdown)."]
 
     perm = {tf: m["timeframes"][tf]["backtest"].get("permutation") for tf in tfs}
     if any(perm.values()):

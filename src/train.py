@@ -108,7 +108,8 @@ BT_COLS = ["ticker", "datetime", "fwd_ret", "locked"]
 
 
 def fit_evaluate(df: pd.DataFrame, feats: list[str], idx: dict, tf: str, mode: str,
-                 perm_draws: int = 0, keep_draws: bool = False) -> dict:
+                 perm_draws: int = 0, keep_draws: bool = False,
+                 n_seeds: int = config.LGBM_N_SEEDS) -> dict:
     """Train on idx['train'], calibrate and pick (threshold, cap) on idx['val'], score idx['test'].
 
     Used by the single split (src.train) and by every walk-forward fold (src.walkforward).
@@ -118,8 +119,8 @@ def fit_evaluate(df: pd.DataFrame, feats: list[str], idx: dict, tf: str, mode: s
     X = df[feats + ["sector"]]
 
     t0 = time.time()
-    model = lgbm_mod.train_lgbm(X.iloc[idx["train"]], y[idx["train"]], X.iloc[idx["val"]], y_va,
-                                rounds=config.LGBM_ROUNDS[mode])
+    model = lgbm_mod.train_ensemble(X.iloc[idx["train"]], y[idx["train"]], X.iloc[idx["val"]], y_va,
+                                    rounds=config.LGBM_ROUNDS[mode], n_seeds=n_seeds)
     p_va = lgbm_mod.predict_proba(model, X.iloc[idx["val"]])
     p_te = lgbm_mod.predict_proba(model, X.iloc[idx["test"]])
     t_lgb = time.time() - t0
@@ -167,7 +168,7 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict) -
 
     out = fit_evaluate(df, feats, idx, tf, mode, perm_draws=config.PERM_DRAWS)
     model, cal, res, bt, curve, prior = (out[k] for k in ("model", "cal", "res", "bt", "curve", "prior"))
-    model.save_model(str(mdir / "lgbm.txt"), num_iteration=model.best_iteration)
+    model.save(mdir)
     imp = lgbm_mod.feature_importance(model)
     pv = out["policy_val"]
     log.info("[%s] LightGBM best_iter %d (%.0fs); T %.3f; policy on val: %s cap %.0f%% "

@@ -5,6 +5,8 @@ stops early on the validation multi-logloss.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
@@ -40,13 +42,57 @@ def train_lgbm(X_tr: pd.DataFrame, y_tr: np.ndarray, X_va: pd.DataFrame, y_va: n
     )
 
 
-def predict_proba(model: lgb.Booster, X: pd.DataFrame) -> np.ndarray:
+class SeedEnsemble:
+    """Several LightGBM models that differ only in their random seed; probabilities are averaged.
+
+    Averaging makes the probabilities (and so the policy picked on them) less sensitive to
+    tiny run-to-run differences. Exposes predict() and best_iteration like a Booster.
+    """
+
+    def __init__(self, models: list[lgb.Booster]):
+        self.models = models
+
+    @property
+    def best_iteration(self) -> int:
+        return int(round(np.mean([m.best_iteration or m.current_iteration() for m in self.models])))
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        return np.mean([m.predict(X, num_iteration=m.best_iteration or None) for m in self.models], axis=0)
+
+    def save(self, d: Path) -> None:
+        for old in d.glob("lgbm*.txt"):
+            old.unlink()
+        for i, m in enumerate(self.models):
+            m.save_model(str(d / f"lgbm_{i}.txt"), num_iteration=m.best_iteration or None)
+
+    @classmethod
+    def load(cls, d: Path) -> "SeedEnsemble":
+        files = sorted(d.glob("lgbm*.txt"))     # also reads a single legacy lgbm.txt
+        if not files:
+            raise FileNotFoundError(f"no lgbm*.txt in {d}")
+        return cls([lgb.Booster(model_file=str(f)) for f in files])
+
+
+def train_ensemble(X_tr: pd.DataFrame, y_tr: np.ndarray, X_va: pd.DataFrame, y_va: np.ndarray,
+                   rounds: int = config.LGBM_ROUNDS["full"], n_seeds: int = config.LGBM_N_SEEDS,
+                   params: dict | None = None) -> SeedEnsemble:
+    return SeedEnsemble([train_lgbm(X_tr, y_tr, X_va, y_va, rounds,
+                                    {**(params or {}), "seed": config.SEED + k}) for k in range(n_seeds)])
+
+
+def predict_proba(model, X: pd.DataFrame) -> np.ndarray:
+    if isinstance(model, SeedEnsemble):
+        return model.predict(X)
     return model.predict(X, num_iteration=model.best_iteration or None)
 
 
-def feature_importance(model: lgb.Booster) -> dict[str, float]:
-    """Share of total gain per feature, sorted descending."""
-    gain = model.feature_importance(importance_type="gain")
-    total = gain.sum() or 1.0
-    pairs = sorted(zip(model.feature_name(), gain / total), key=lambda kv: -kv[1])
+def feature_importance(model) -> dict[str, float]:
+    """Share of total gain per feature (averaged over seeds), sorted descending."""
+    models = model.models if isinstance(model, SeedEnsemble) else [model]
+    share = np.zeros(len(models[0].feature_name()))
+    for m in models:
+        gain = m.feature_importance(importance_type="gain")
+        share += gain / (gain.sum() or 1.0)
+    share /= len(models)
+    pairs = sorted(zip(models[0].feature_name(), share), key=lambda kv: -kv[1])
     return {k: float(v) for k, v in pairs}

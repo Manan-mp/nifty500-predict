@@ -79,6 +79,8 @@ def run_backtest(meta: pd.DataFrame, probs: np.ndarray, threshold: float, tf: st
             "avg_exposure": float(exposure.mean()),
         },
         "buy_hold": _stats(bh, ppy),
+        # buy & hold scaled down to the strategy's average share of capital in use
+        "buy_hold_matched": _stats(bh * exposure.mean(), ppy),
         "cost_per_side": cost,
         "threshold": threshold,
         "max_weight": max_weight,

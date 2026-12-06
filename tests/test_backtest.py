@@ -145,3 +145,18 @@ def test_run_backtest_counts_blocked():
     s = res["strategy"]
     assert s["n_trades"] == 1 and s["n_blocked_circuit"] == 1
     assert np.isclose(s["cumulative_return"], 0.5 * 0.01)
+
+
+def test_buy_hold_matched_scales_by_exposure():
+    meta = pd.DataFrame({"ticker": list("ABCD") * 2,
+                         "datetime": pd.to_datetime(["2026-01-01"] * 4 + ["2026-01-02"] * 4),
+                         "fwd_ret": [0.01, 0.02, 0.03, 0.04, -0.01, 0.0, 0.01, 0.02], "locked": 0})
+    probs = np.tile([0.1, 0.2, 0.7], (8, 1))
+    probs[4:] = [0.1, 0.8, 0.1]                     # second candle: no signals
+    res, _ = run_backtest(meta, probs, 0.5, "1d", cost=0.0, max_weight=0.1)
+    # candle 1: 4 trades x 10% = 40% exposure, candle 2: 0% -> average 20%
+    assert np.isclose(res["strategy"]["avg_exposure"], 0.2)
+    bh = (1 + 0.025) * (1 + 0.005) - 1
+    bhm = (1 + 0.2 * 0.025) * (1 + 0.2 * 0.005) - 1
+    assert np.isclose(res["buy_hold"]["cumulative_return"], bh)
+    assert np.isclose(res["buy_hold_matched"]["cumulative_return"], bhm)

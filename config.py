@@ -97,6 +97,10 @@ LGBM_PARAMS = {
 }
 LGBM_ROUNDS = {"full": 1500, "quick": 300}
 LGBM_EARLY_STOP = 50
+# Models per fit with seeds SEED, SEED+1, ...; probabilities averaged. Tested 3 on the 1d
+# walk-forward: model metrics became near-identical across base seeds, but the backtest
+# spread did not shrink (the policy choice dominates), so the default stays at 1 (3x cheaper).
+LGBM_N_SEEDS = 1
 
 
 # --------------------------------------------------------------------------- ensemble / backtest

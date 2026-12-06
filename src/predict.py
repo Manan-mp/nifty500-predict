@@ -13,7 +13,6 @@ import logging
 import time
 from functools import lru_cache
 
-import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
@@ -21,6 +20,7 @@ import config
 from src.data import download_many
 from src.ensemble import Calibrator, signals
 from src.features import build_features
+from src.models.lgbm import SeedEnsemble
 from src.universe import load_universe
 
 log = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ def models_dir(quick: bool | None = None):
 def load_model(tf: str, quick: bool | None = None):
     d = models_dir(quick) / tf
     meta = json.loads((d / "meta.json").read_text())
-    booster = lgb.Booster(model_file=str(d / "lgbm.txt"))
+    booster = SeedEnsemble.load(d)
     return booster, meta, Calibrator.from_dict(meta["calibration"])
 
 

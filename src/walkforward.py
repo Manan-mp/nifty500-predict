@@ -79,7 +79,8 @@ def _sharpe_dd(r: np.ndarray, ppy: int) -> tuple[float, float]:
 
 
 def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict,
-                  n_folds: int, perm: int) -> tuple[dict, list[pd.DataFrame]]:
+                  n_folds: int, perm: int,
+                  n_seeds: int = config.LGBM_N_SEEDS) -> tuple[dict, list[pd.DataFrame]]:
     mode = "quick" if quick else "full"
     config.set_seeds()
     df = build_from_cache(tf, quick, universe, sectors)
@@ -90,7 +91,7 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict,
     for f in folds:
         t0 = time.time()
         idx = fold_index(df["datetime"], f)
-        out = fit_evaluate(df, feats, idx, tf, mode, perm_draws=perm, keep_draws=True)
+        out = fit_evaluate(df, feats, idx, tf, mode, perm_draws=perm, keep_draws=True, n_seeds=n_seeds)
         bt, cal, res = out["bt"], out["cal"], out["res"]
         s, h = bt["strategy"], bt["buy_hold"]
         row = {
@@ -130,6 +131,9 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict,
                               for c in curves])
     bh_r = np.concatenate([np.diff(np.r_[1.0, c["buy_hold"].to_numpy()]) / np.r_[1.0, c["buy_hold"].to_numpy()[:-1]]
                            for c in curves])
+    # buy & hold scaled to each fold's average strategy exposure
+    bhm_r = np.concatenate([np.diff(np.r_[1.0, c["buy_hold"].to_numpy()]) / np.r_[1.0, c["buy_hold"].to_numpy()[:-1]]
+                            * r["strategy"]["avg_exposure"] for c, r in zip(curves, rows)])
     total = float(np.prod(1 + strat_r) - 1)
     sh, dd = _sharpe_dd(strat_r, ppy)
     bsh, bdd = _sharpe_dd(bh_r, ppy)
@@ -145,6 +149,10 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict,
         "oos_strategy": {"cumulative_return": total, "sharpe": sh, "max_drawdown": dd,
                          "n_trades": int(sum(r["strategy"]["n_trades"] for r in rows))},
         "oos_buy_hold": {"cumulative_return": float(np.prod(1 + bh_r) - 1), "sharpe": bsh, "max_drawdown": bdd},
+        "oos_buy_hold_matched": {"cumulative_return": float(np.prod(1 + bhm_r) - 1),
+                                 "sharpe": _sharpe_dd(bhm_r, ppy)[0], "max_drawdown": _sharpe_dd(bhm_r, ppy)[1]},
+        "avg_exposure": float(np.mean([r["strategy"]["avg_exposure"] for r in rows])),
+        "n_seeds": n_seeds,
         "folds_beating_buy_hold": int(sum(r["strategy"]["cumulative_return"] > r["buy_hold"]["cumulative_return"]
                                           for r in rows)),
         "folds_positive": int(sum(r["strategy"]["cumulative_return"] > 0 for r in rows)),
@@ -197,6 +205,7 @@ def main() -> None:
     ap.add_argument("--tf", nargs="*", default=config.TIMEFRAMES)
     ap.add_argument("--folds", type=int, default=config.WF_FOLDS)
     ap.add_argument("--perm", type=int, default=100, help="permutation draws per fold (0 = skip)")
+    ap.add_argument("--seeds", type=int, default=config.LGBM_N_SEEDS, help="LightGBM seeds averaged per fit")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -210,7 +219,7 @@ def main() -> None:
     t0 = time.time()
     for tf in a.tf:
         log.info("[%s] walk-forward with %d folds", tf, a.folds)
-        out, curves = run_timeframe(tf, a.quick, uni, sectors, a.folds, a.perm)
+        out, curves = run_timeframe(tf, a.quick, uni, sectors, a.folds, a.perm, a.seeds)
         res["timeframes"][tf] = out
         plot_walkforward(tf, curves, out["summary"], rdir / f"walkforward_{tf}.png")
         res.update({"mode": "quick" if a.quick else "full",
