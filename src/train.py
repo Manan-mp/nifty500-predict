@@ -84,7 +84,7 @@ def plot_equity(tf: str, curve: pd.DataFrame, bt: dict, out) -> None:
     ax.set_ylabel("Equity (start = 1)")
     ax.set_title(f"{tf}: test-set backtest, {bt['cost_per_side'] * 100:.2f}% cost per side, "
                  + ("no trades (validation found no robust policy)" if bt["threshold"] > 1 else
-                    f"threshold {bt['threshold']:.2f}, cap {bt['max_weight'] * 100:.0f}% per position"),
+                    f"top {bt['top_k']} above threshold {bt['threshold']:.2f}"),
                  fontsize=10)
     ax.legend()
     fig.tight_layout()
@@ -110,7 +110,7 @@ BT_COLS = ["ticker", "datetime", "fwd_ret", "locked"]
 def fit_evaluate(df: pd.DataFrame, feats: list[str], idx: dict, tf: str, mode: str,
                  perm_draws: int = 0, keep_draws: bool = False,
                  n_seeds: int = config.LGBM_N_SEEDS) -> dict:
-    """Train on idx['train'], calibrate and pick (threshold, cap) on idx['val'], score idx['test'].
+    """Train on idx['train'], calibrate and pick the threshold on idx['val'], score idx['test'].
 
     Used by the single split (src.train) and by every walk-forward fold (src.walkforward).
     """
@@ -125,7 +125,7 @@ def fit_evaluate(df: pd.DataFrame, feats: list[str], idx: dict, tf: str, mode: s
     p_te = lgbm_mod.predict_proba(model, X.iloc[idx["test"]])
     t_lgb = time.time() - t0
 
-    # calibration (temperature), then threshold + position cap: validation only
+    # calibration (temperature), then threshold (top k fixed): validation only
     cal = ensemble.Calibrator().fit(p_va, y_va)
     p_va_cal, p_cal = cal.transform(p_va), cal.transform(p_te)
     thr, cap, policy = backtest.choose_policy(df.iloc[idx["val"]][BT_COLS], p_va_cal, y_va, tf)
@@ -138,9 +138,9 @@ def fit_evaluate(df: pd.DataFrame, feats: list[str], idx: dict, tf: str, mode: s
         "lgbm": evaluate(p_te, y_te, thr),
         "lgbm_calibrated": evaluate(p_cal, y_te, thr),
     }
-    bt, curve = backtest.run_backtest(df.iloc[idx["test"]][BT_COLS], p_cal, thr, tf, max_weight=cap,
+    bt, curve = backtest.run_backtest(df.iloc[idx["test"]][BT_COLS], p_cal, thr, tf, top_k=config.TOP_K,
                                       perm_draws=perm_draws, keep_draws=keep_draws)
-    best_val = next((r for r in policy if r["thr"] == thr and r["max_weight"] == cap),
+    best_val = next((r for r in policy if r["thr"] == thr),
                     {"thr": thr, "max_weight": cap, "n_trades": 0, "sharpe": 0.0, "score": 0.0,
                      "cumulative_return": 0.0, "no_trade": True})
     return {"model": model, "cal": cal, "res": res, "bt": bt, "curve": curve, "prior": prior,
@@ -171,10 +171,10 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict) -
     model.save(mdir)
     imp = lgbm_mod.feature_importance(model)
     pv = out["policy_val"]
-    log.info("[%s] LightGBM best_iter %d (%.0fs); T %.3f; policy on val: %s cap %.0f%% "
+    log.info("[%s] LightGBM best_iter %d (%.0fs); T %.3f; policy on val: %s, top %s "
              "(val Sharpe %.2f, smoothed %.2f, %d trades)", tf, model.best_iteration, out["t_lgb"],
              cal.temperature, "NO TRADE" if pv.get("no_trade") else f"thr {cal.threshold:.2f}",
-             bt["max_weight"] * 100, pv["sharpe"], pv["score"], pv["n_trades"])
+             bt["top_k"], pv["sharpe"], pv["score"], pv["n_trades"])
 
     rdir = paths["results"]
     curve.to_csv(rdir / f"equity_{tf}.csv", index=False)
@@ -184,7 +184,7 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict) -
 
     meta = {
         "tf": tf, "mode": mode, "features": feats, "sectors": sectors,
-        "calibration": cal.to_dict(), "max_weight": bt["max_weight"],
+        "calibration": cal.to_dict(), "top_k": bt["top_k"], "max_weight": bt["max_weight"],
         "tickers": sorted(df["ticker"].unique().tolist()),
         "splits": splits.as_dict(), "trained_at": datetime.now().isoformat(timespec="seconds"),
     }

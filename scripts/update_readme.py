@@ -38,7 +38,7 @@ def render_walkforward(rel: str) -> list[str]:
     s0 = w["timeframes"][tfs[0]]["summary"]
     out = ["", f"**Walk-forward** ({s0['n_folds']} consecutive test blocks covering the last "
            f"{config.WF_TEST_FRAC:.0%} of each timeframe's history; each fold retrains on all earlier data "
-           "and re-picks threshold and cap on its own validation set; generated "
+           "and re-picks the threshold on its own validation set; generated "
            f"{w['generated_at']})", "",
            "| Timeframe | Out-of-sample period | Accuracy (mean ± sd) | Macro-F1 (mean ± sd) | Signal precision | Thresholds per fold | Return | Sharpe | Max drawdown | Buy & hold | B&H at same exposure | Folds beating B&H | p (random stocks) | p (random direction) |",
            "|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
@@ -85,7 +85,7 @@ def render(m: dict, rel: str) -> str:
             out.append(f"| {tf} | {name} | {pct(r['accuracy'])} | {r['macro_f1']:.3f} | "
                        f"{pct(r['acc_at_thr'])} | {pct(r['coverage_at_thr'])} |")
     thr = ", ".join(f"{tf}: {fmt_thr(m['timeframes'][tf]['calibration']['threshold'])}" for tf in tfs)
-    out += ["", f"Confidence thresholds picked on validation together with the position cap: {thr}. "
+    out += ["", f"Confidence thresholds picked on validation: {thr}. "
             f"The pick maximises backtest Sharpe after costs averaged over neighbouring thresholds "
             f"(±{config.POLICY_SMOOTH} grid steps) and must be profitable in at least "
             f"{config.POLICY_MIN_POSITIVE_SUB} of {config.POLICY_SUBPERIODS} validation sub-periods; "
@@ -94,14 +94,16 @@ def render(m: dict, rel: str) -> str:
 
     out += ["**Backtest on the test set** (long confident Up, short confident Down, hold one candle, "
             f"{m['cost_per_side'] * 100:.2f}% cost per side, entries on circuit-locked candles skipped, "
-            "each position capped at a share of capital picked on validation)", "",
-            "| Timeframe | Cap per position | Trades | Skipped (circuit) | Avg exposure | Win rate | Strategy return | Strategy Sharpe | Max drawdown | Buy & hold return | Buy & hold Sharpe | Buy & hold at same exposure |",
+            f"at most the {config.TOP_K} most confident calls per candle, each with "
+            f"1/{config.TOP_K} of capital)", "",
+            "| Timeframe | Top k (weight each) | Trades | Skipped (circuit) | Avg exposure | Win rate | Strategy return | Strategy Sharpe | Max drawdown | Buy & hold return | Buy & hold Sharpe | Buy & hold at same exposure |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for tf in tfs:
         b = m["timeframes"][tf]["backtest"]
         s, h = b["strategy"], b["buy_hold"]
         hm = b.get("buy_hold_matched")
-        cap = pct(b["max_weight"]) if b.get("max_weight") else "none"
+        cap = (f"{b['top_k']} ({pct(b['max_weight'])})" if b.get("top_k")
+               else pct(b["max_weight"]) if b.get("max_weight") else "none")
         out.append(f"| {tf} | {cap} | {s['n_trades']:,} | {s.get('n_blocked_circuit', 0):,} | "
                    f"{pct(s.get('avg_exposure'))} | {pct(s['win_rate'])} | {pct(s['cumulative_return'])} | "
                    f"{s['sharpe']:.2f} | {pct(s['max_drawdown'])} | {pct(h['cumulative_return'])} | {h['sharpe']:.2f} | "
@@ -114,7 +116,7 @@ def render(m: dict, rel: str) -> str:
     if any(perm.values()):
         n = next(p["draws"] for p in perm.values() if p)
         out += ["", f"**Is the backtest better than chance?** ({n} random draws per test, same number of "
-                "longs and shorts per candle, same cap)", "",
+                "longs and shorts per candle, same weights)", "",
                 "| Timeframe | Strategy return | Random stocks: median [5%, 95%] | p | Random direction: median [5%, 95%] | p |",
                 "|---|---:|---:|---:|---:|---:|"]
         for tf in tfs:

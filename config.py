@@ -120,9 +120,10 @@ COST_PER_SIDE = 0.0005         # 0.05 % per side
 # A candle counts as circuit-locked if it closes at its high (low) and is up (down) at least
 # this much from the previous session's close. Entries on locked candles are skipped.
 LOCK_MIN_DAY_MOVE = 0.045
-# Max share of capital per position; each candle's trades get min(1/n, cap), the rest is cash.
-# The cap is picked on validation (best Sharpe) from this grid.
-MAX_WEIGHT_GRID = [0.01, 0.02, 0.05, 0.10, 0.20]
+# Top k above the threshold: per candle, at most the TOP_K most confident qualifying Up/Down
+# calls are traded, each with 1/TOP_K of capital (unused slots stay in cash). Fixed, not
+# searched: a per-fold cap search made exposure swing 33-66% between near-identical models.
+TOP_K = 10
 PERM_DRAWS = 200               # permutation-test draws for the backtest p-values
 
 # --------------------------------------------------------------------------- walk-forward

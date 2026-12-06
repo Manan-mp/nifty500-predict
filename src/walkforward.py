@@ -6,7 +6,7 @@ The last WF_TEST_FRAC of unique timestamps is cut into WF_FOLDS consecutive test
 For each block the model is retrained on all earlier history (expanding window), with the
 last part of that history as validation and SPLIT_GAP empty candles before validation and
 before the test block. Every fold runs the same pipeline as src.train (fit_evaluate):
-temperature, threshold and position cap are re-picked on that fold's validation set.
+temperature and threshold are re-picked on that fold's validation set (top k fixed).
 
 The fold test periods are chained into one out-of-sample equity curve. Permutation draws
 are chained the same way, so the overall p-value covers the whole walk-forward period.
@@ -98,7 +98,7 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict,
             **{k: str(v) for k, v in f.items() if k != "fold"}, "fold": f["fold"],
             "n_rows": {k: int(len(v)) for k, v in idx.items()},
             "best_iteration": int(out["model"].best_iteration),
-            "temperature": cal.temperature, "threshold": cal.threshold, "max_weight": bt["max_weight"],
+            "temperature": cal.temperature, "threshold": cal.threshold, "top_k": bt["top_k"], "max_weight": bt["max_weight"],
             "val_sharpe": out["policy_val"]["sharpe"],
             "baseline_acc": res["baseline"]["accuracy"],
             "accuracy": res["lgbm_calibrated"]["accuracy"], "macro_f1": res["lgbm_calibrated"]["macro_f1"],
@@ -117,9 +117,9 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict,
         rows.append(row)
         c = out["curve"].assign(fold=f["fold"])
         curves.append(c)
-        log.info("[%s] fold %d/%d test %s..%s: thr %.2f cap %.0f%% | acc %.3f F1 %.3f prec %.3f cov %.3f | "
+        log.info("[%s] fold %d/%d test %s..%s: thr %.2f top %s | acc %.3f F1 %.3f prec %.3f cov %.3f | "
                  "ret %+.2f%% (B&H %+.2f%%) Sharpe %.2f | %.0fs", tf, f["fold"], n_folds,
-                 f["test_start"].date(), f["test_end"].date(), cal.threshold, bt["max_weight"] * 100,
+                 f["test_start"].date(), f["test_end"].date(), cal.threshold, bt["top_k"],
                  row["accuracy"], row["macro_f1"], row["precision"] or float("nan"), row["coverage"],
                  s["cumulative_return"] * 100, h["cumulative_return"] * 100, s["sharpe"], time.time() - t0)
         del out

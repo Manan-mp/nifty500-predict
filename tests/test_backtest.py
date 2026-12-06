@@ -9,7 +9,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.backtest import candle_returns, choose_policy, positions, run_backtest  # noqa: E402
+from src.backtest import candle_returns, choose_policy, keep_top_k, positions, run_backtest  # noqa: E402
 from src.ensemble import selective, signals  # noqa: E402
 from src.features import circuit_lock  # noqa: E402
 
@@ -56,12 +56,11 @@ def test_choose_policy_respects_min_trades_and_prefers_profitable():
     meta = pd.DataFrame({"datetime": dt, "fwd_ret": fwd, "locked": 0})
     y = np.where(fwd > 0, 2, 1)
     thr, cap, table = choose_policy(meta, probs, y, "1d", thr_grid=[0.5, 0.7, 0.9],
-                                    cap_grid=[0.05, 0.2], cost=0.0, min_trades=50)
-    assert thr in (0.5, 0.7) and len(table) == 6
+                                    top_k=20, cost=0.0, min_trades=50)
+    assert thr in (0.5, 0.7) and len(table) == 3 and cap == 0.05
     assert next(r for r in table if r["thr"] == 0.9)["n_trades"] == 0
     # nothing qualifies -> abstain (no signals), smallest cap
-    thr, cap, _ = choose_policy(meta, probs, y, "1d", thr_grid=[0.9], cap_grid=[0.05, 0.2],
-                                min_trades=50)
+    thr, cap, _ = choose_policy(meta, probs, y, "1d", thr_grid=[0.9], top_k=20, min_trades=50)
     assert thr > 1 and cap == 0.05
     assert positions(probs, thr).sum() == 0
 
@@ -79,7 +78,7 @@ def test_choose_policy_abstains_when_every_pair_loses():
     up = 0.40 + 0.4 * (fwd < 0)
     probs = np.c_[np.full_like(up, 0.05), 0.95 - up, up]
     thr, _, table = choose_policy(meta, probs, np.ones(len(fwd), int), "1d",
-                                  thr_grid=[0.5, 0.6, 0.7], cap_grid=[0.05], cost=0.0, min_trades=10)
+                                  thr_grid=[0.5, 0.6, 0.7], top_k=20, cost=0.0, min_trades=10)
     assert thr > 1 and not any(r["eligible"] for r in table)
 
 
@@ -92,7 +91,7 @@ def test_choose_policy_requires_most_subperiods_positive():
     meta["fwd_ret"] = fwd
     probs = np.tile([0.05, 0.15, 0.80], (len(fwd), 1))
     thr, _, table = choose_policy(meta, probs, np.full(len(fwd), 2), "1d", thr_grid=[0.5],
-                                  cap_grid=[0.05], cost=0.0, min_trades=10, smooth=0)
+                                  top_k=20, cost=0.0, min_trades=10, smooth=0)
     assert table[0]["sharpe"] > 0 and sum(s > 0 for s in table[0]["sub_sharpe"]) == 1
     assert thr > 1
 
@@ -113,7 +112,7 @@ def test_choose_policy_smoothing_skips_isolated_spike():
     probs = np.c_[np.full(n, 0.02), 0.98 - conf, conf]
     meta = pd.DataFrame({"datetime": dt, "fwd_ret": fwd, "locked": 0})
     grid = [0.5, 0.6, 0.7, 0.8, 0.9]
-    kw = dict(thr_grid=grid, cap_grid=[0.05], cost=0.0, min_trades=10)
+    kw = dict(thr_grid=grid, top_k=20, cost=0.0, min_trades=10)
     y = np.full(n, 2)
     thr, _, table = choose_policy(meta, probs, y, "1d", smooth=1, **kw)
     sh = [r["sharpe"] for r in table]
@@ -141,7 +140,7 @@ def test_run_backtest_counts_blocked():
     meta = pd.DataFrame({"ticker": ["A", "B"], "datetime": pd.to_datetime(["2026-01-01"] * 2),
                          "fwd_ret": [0.2, 0.01], "locked": [1, 0]})
     probs = np.array([[0.1, 0.2, 0.7], [0.1, 0.2, 0.7]])
-    res, _ = run_backtest(meta, probs, 0.5, "1d", cost=0.0, max_weight=0.5)
+    res, _ = run_backtest(meta, probs, 0.5, "1d", cost=0.0, top_k=2)
     s = res["strategy"]
     assert s["n_trades"] == 1 and s["n_blocked_circuit"] == 1
     assert np.isclose(s["cumulative_return"], 0.5 * 0.01)
@@ -153,10 +152,41 @@ def test_buy_hold_matched_scales_by_exposure():
                          "fwd_ret": [0.01, 0.02, 0.03, 0.04, -0.01, 0.0, 0.01, 0.02], "locked": 0})
     probs = np.tile([0.1, 0.2, 0.7], (8, 1))
     probs[4:] = [0.1, 0.8, 0.1]                     # second candle: no signals
-    res, _ = run_backtest(meta, probs, 0.5, "1d", cost=0.0, max_weight=0.1)
+    res, _ = run_backtest(meta, probs, 0.5, "1d", cost=0.0, top_k=10)
     # candle 1: 4 trades x 10% = 40% exposure, candle 2: 0% -> average 20%
     assert np.isclose(res["strategy"]["avg_exposure"], 0.2)
     bh = (1 + 0.025) * (1 + 0.005) - 1
     bhm = (1 + 0.2 * 0.025) * (1 + 0.2 * 0.005) - 1
     assert np.isclose(res["buy_hold"]["cumulative_return"], bh)
     assert np.isclose(res["buy_hold_matched"]["cumulative_return"], bhm)
+
+
+def test_top_k_keeps_most_confident_per_candle():
+    # candle 0: four calls; candle 1: one call
+    probs = np.array([[0.1, 0.2, 0.70], [0.6, 0.3, 0.1], [0.1, 0.1, 0.80], [0.05, 0.05, 0.90],
+                      [0.1, 0.2, 0.7]])
+    t = np.array([0, 0, 0, 0, 1])
+    pos = positions(probs, 0.5, None, t, top_k=2)
+    assert pos.tolist() == [0, 0, 1, 1, 1]          # 0.90 and 0.80 kept, 0.70 and 0.60 dropped
+    assert keep_top_k(np.array([1, -1, 1]), np.array([0.6, 0.9, 0.7]), np.zeros(3, int), 5).tolist() == [1, -1, 1]
+
+
+def test_top_k_skips_locked_before_ranking():
+    # the most confident call is locked, so the next one takes its slot
+    probs = np.array([[0.05, 0.05, 0.90], [0.1, 0.2, 0.7], [0.1, 0.3, 0.6]])
+    pos = positions(probs, 0.5, np.array([1, 0, 0]), np.zeros(3, int), top_k=1)
+    assert pos.tolist() == [0, 1, 0]
+
+
+def test_run_backtest_top_k_weights_and_cash():
+    # 3 qualifying calls, k = 2: the two most confident trade with 1/2 each
+    meta = pd.DataFrame({"ticker": list("ABC"), "datetime": pd.to_datetime(["2026-01-01"] * 3),
+                         "fwd_ret": [0.02, 0.04, 0.10], "locked": 0})
+    probs = np.array([[0.1, 0.1, 0.8], [0.1, 0.2, 0.7], [0.1, 0.3, 0.6]])
+    res, _ = run_backtest(meta, probs, 0.5, "1d", cost=0.0, top_k=2)
+    assert res["strategy"]["n_trades"] == 2 and res["strategy"]["n_signals"] == 3
+    assert np.isclose(res["strategy"]["cumulative_return"], 0.5 * 0.02 + 0.5 * 0.04)
+    # k = 10: one trade only uses 10% of capital
+    res, _ = run_backtest(meta.iloc[:1], probs[:1], 0.5, "1d", cost=0.0, top_k=10)
+    assert np.isclose(res["strategy"]["cumulative_return"], 0.1 * 0.02)
+    assert np.isclose(res["strategy"]["avg_exposure"], 0.1)

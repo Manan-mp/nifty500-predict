@@ -35,7 +35,9 @@ def test_trades(tf: str, quick: bool) -> tuple[pd.DataFrame, float]:
     booster, meta, cal = load_model(tf, quick)
     p = cal.transform(booster.predict(test[meta["features"] + ["sector"]]))
     thr = cal.threshold
-    test["pos"] = positions(p, thr, test["locked"].to_numpy())   # circuit-locked entries skipped
+    t_idx = pd.factorize(test["datetime"], sort=True)[0]
+    # circuit-locked entries skipped, then top k per candle
+    test["pos"] = positions(p, thr, test["locked"].to_numpy(), t_idx, config.TOP_K)
     test["conf"] = p.max(1)
     test["net"] = test["pos"] * test["fwd_ret"] - 2 * config.COST_PER_SIDE
     return test, thr

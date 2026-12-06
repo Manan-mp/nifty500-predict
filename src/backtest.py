@@ -4,10 +4,11 @@ Rules:
 * Long confident Up, short confident Down, hold one candle, pay `cost` per side.
 * Skip entries on circuit-locked candles (a long at an upper-circuit close, a short at a
   lower-circuit close would not fill).
-* Each trade gets min(1/n, max_weight) of capital, n = trades in that candle; the rest is
-  cash. max_weight and the confidence threshold are chosen together on validation
-  (choose_policy: smoothed Sharpe after costs, must hold on most validation sub-periods,
-  otherwise the model abstains).
+* Top k above a threshold: in each candle only Up/Down calls with confidence >= threshold
+  qualify, and of those at most the k most confident are traded (ranked by model confidence
+  only). Each trade gets 1/k of capital; unused slots stay in cash. k is fixed
+  (config.TOP_K); the threshold is chosen on validation (choose_policy: smoothed Sharpe after
+  costs, must hold on most validation sub-periods, otherwise the model abstains).
 * Permutation tests compare the result with random stock picks and random directions that
   keep the same per-candle exposure.
 """
@@ -31,14 +32,35 @@ def _stats(r: pd.Series, periods_per_year: int) -> dict:
     }
 
 
-def positions(probs: np.ndarray, threshold: float, locked: np.ndarray | None = None) -> np.ndarray:
-    """+1 long / -1 short / 0 flat, with circuit-locked entries removed."""
+def positions(probs: np.ndarray, threshold: float, locked: np.ndarray | None = None,
+              t_idx: np.ndarray | None = None, top_k: int | None = None) -> np.ndarray:
+    """+1 long / -1 short / 0 flat.
+
+    Circuit-locked entries are removed first, then (if top_k and t_idx are given) only the
+    top_k most confident remaining calls per candle are kept.
+    """
     pred = probs.argmax(1)
     sig = signal_mask(probs, threshold)
     pos = np.where(sig & (pred == 2), 1, np.where(sig & (pred == 0), -1, 0))
     if locked is not None:
         pos = np.where(pos * locked == 1, 0, pos)   # long & upper lock, or short & lower lock
+    if top_k is not None and t_idx is not None:
+        pos = keep_top_k(pos, probs.max(1), t_idx, top_k)
     return pos
+
+
+def keep_top_k(pos: np.ndarray, conf: np.ndarray, t_idx: np.ndarray, k: int) -> np.ndarray:
+    """Zero all but the k highest-confidence nonzero positions in each candle."""
+    idx = np.flatnonzero(pos)
+    if not len(idx):
+        return pos
+    order = idx[np.lexsort((-conf[idx], t_idx[idx]))]       # by candle, most confident first
+    t_sorted = t_idx[order]
+    first = np.r_[0, np.flatnonzero(np.diff(t_sorted)) + 1]
+    rank = np.arange(len(order)) - np.repeat(first, np.diff(np.r_[first, len(order)]))
+    out = pos.copy()
+    out[order[rank >= k]] = 0
+    return out
 
 
 def candle_returns(t_idx: np.ndarray, net: np.ndarray, n_times: int, max_weight: float | None) -> np.ndarray:
@@ -51,14 +73,18 @@ def candle_returns(t_idx: np.ndarray, net: np.ndarray, n_times: int, max_weight:
 
 
 def run_backtest(meta: pd.DataFrame, probs: np.ndarray, threshold: float, tf: str,
-                 cost: float = config.COST_PER_SIDE, max_weight: float | None = None,
+                 cost: float = config.COST_PER_SIDE, top_k: int | None = config.TOP_K,
                  perm_draws: int = 0, keep_draws: bool = False) -> tuple[dict, pd.DataFrame]:
-    """meta: rows with ticker, datetime, fwd_ret, locked. probs: calibrated probabilities."""
+    """meta: rows with ticker, datetime, fwd_ret, locked. probs: calibrated probabilities.
+
+    top_k=None trades every qualifying call with weight 1/n (no limit).
+    """
     locked = meta["locked"].to_numpy() if "locked" in meta else None
-    raw_pos = positions(probs, threshold)
-    pos = positions(probs, threshold, locked)
     fwd = meta["fwd_ret"].to_numpy()
     times, t_all = np.unique(meta["datetime"].to_numpy(), return_inverse=True)
+    max_weight = 1.0 / top_k if top_k else None
+    unlocked = positions(probs, threshold)
+    pos = positions(probs, threshold, locked, t_all, top_k)
     m = pos != 0
     net = pos[m] * fwd[m] - 2 * cost
     strat = pd.Series(candle_returns(t_all[m], net, len(times), max_weight), index=times)
@@ -73,7 +99,9 @@ def run_backtest(meta: pd.DataFrame, probs: np.ndarray, threshold: float, tf: st
             "n_trades": int(m.sum()),
             "n_long": int((pos == 1).sum()),
             "n_short": int((pos == -1).sum()),
-            "n_blocked_circuit": int(((raw_pos != 0) & (pos == 0)).sum()),
+            # qualifying calls dropped because their candle was circuit-locked
+            "n_blocked_circuit": int(((unlocked != 0) & (positions(probs, threshold, locked) == 0)).sum()),
+            "n_signals": int((unlocked != 0).sum()),
             "win_rate": float((net > 0).mean()) if m.any() else float("nan"),
             "avg_trade_net": float(net.mean()) if m.any() else float("nan"),
             "avg_exposure": float(exposure.mean()),
@@ -83,6 +111,7 @@ def run_backtest(meta: pd.DataFrame, probs: np.ndarray, threshold: float, tf: st
         "buy_hold_matched": _stats(bh * exposure.mean(), ppy),
         "cost_per_side": cost,
         "threshold": threshold,
+        "top_k": top_k,
         "max_weight": max_weight,
     }
     if perm_draws:
@@ -101,23 +130,24 @@ def _sharpe(r: np.ndarray, ppy: int) -> float:
 
 def choose_policy(meta: pd.DataFrame, probs: np.ndarray, y: np.ndarray, tf: str,
                   thr_grid: list[float] = config.CONF_GRID,
-                  cap_grid: list[float] = config.MAX_WEIGHT_GRID,
+                  top_k: int | None = config.TOP_K,
                   cost: float = config.COST_PER_SIDE,
                   min_trades: int = config.MIN_VAL_TRADES,
                   smooth: int = config.POLICY_SMOOTH,
                   n_sub: int = config.POLICY_SUBPERIODS,
                   min_pos_sub: int = config.POLICY_MIN_POSITIVE_SUB) -> tuple[float, float, list[dict]]:
-    """Pick (confidence threshold, position cap) on validation, robustly.
+    """Pick the confidence threshold on validation, robustly, for a fixed top_k.
 
-    For every pair the backtest Sharpe after costs is computed on the whole validation set and
-    on `n_sub` consecutive blocks of it. A pair is eligible if it has >= `min_trades` trades,
-    positive Sharpe in >= `min_pos_sub` blocks, and a positive score, where the score is the
-    mean full-val Sharpe over thresholds within +-`smooth` grid steps (same cap). Smoothing
-    keeps the pick off isolated lucky cells. The eligible pair with the best score wins (ties:
-    higher threshold, then smaller cap). If none is eligible the model abstains:
-    (NO_TRADE_THR, smallest cap), which produces no signals.
-    Returns (threshold, cap, table) where table has one row per pair.
+    For every threshold the backtest Sharpe after costs is computed on the whole validation
+    set and on `n_sub` consecutive blocks of it. A threshold is eligible if it has
+    >= `min_trades` trades, positive Sharpe in >= `min_pos_sub` blocks, and a positive score,
+    where the score is the mean full-val Sharpe over thresholds within +-`smooth` grid steps.
+    Smoothing keeps the pick off isolated lucky cells. The eligible threshold with the best
+    score wins (ties: higher threshold). If none is eligible the model abstains
+    (NO_TRADE_THR, which produces no signals).
+    Returns (threshold, weight per position = 1/top_k, table with one row per threshold).
     """
+    cap = 1.0 / top_k if top_k else None
     locked = meta["locked"].to_numpy() if "locked" in meta else None
     fwd = meta["fwd_ret"].to_numpy()
     times, t_all = np.unique(meta["datetime"].to_numpy(), return_inverse=True)
@@ -125,33 +155,28 @@ def choose_policy(meta: pd.DataFrame, probs: np.ndarray, y: np.ndarray, tf: str,
     ppy = config.PERIODS_PER_YEAR[tf]
     rows = []
     for thr in thr_grid:
-        pos = positions(probs, thr, locked)
+        pos = positions(probs, thr, locked, t_all, top_k)
         m = pos != 0
         n_tr = int(m.sum())
         net = pos[m] * fwd[m] - 2 * cost
         prec = float((probs[m].argmax(1) == y[m]).mean()) if n_tr else float("nan")
-        for cap in cap_grid:
-            r = candle_returns(t_all[m], net, len(times), cap) if n_tr else np.zeros(len(times))
-            rows.append({"thr": float(thr), "max_weight": float(cap), "n_trades": n_tr,
-                         "precision": prec, "coverage": n_tr / len(fwd),
-                         "sharpe": _sharpe(r, ppy),
-                         "sub_sharpe": [_sharpe(r[b], ppy) for b in blocks],
-                         "cumulative_return": float(np.prod(1 + r) - 1)})
-    # smoothed score along the threshold axis, separately per cap
-    n_thr, n_cap = len(thr_grid), len(cap_grid)
-    sh = np.array([r["sharpe"] for r in rows]).reshape(n_thr, n_cap)
-    for i in range(n_thr):
-        lo, hi = max(0, i - smooth), min(n_thr, i + smooth + 1)
-        for j in range(n_cap):
-            row = rows[i * n_cap + j]
-            row["score"] = float(sh[lo:hi, j].mean())
-            row["eligible"] = bool(row["n_trades"] >= min_trades and row["score"] > 0
-                                   and sum(s > 0 for s in row["sub_sharpe"]) >= min_pos_sub)
+        r = candle_returns(t_all[m], net, len(times), cap) if n_tr else np.zeros(len(times))
+        rows.append({"thr": float(thr), "top_k": top_k, "max_weight": cap, "n_trades": n_tr,
+                     "precision": prec, "coverage": n_tr / len(fwd),
+                     "sharpe": _sharpe(r, ppy),
+                     "sub_sharpe": [_sharpe(r[b], ppy) for b in blocks],
+                     "cumulative_return": float(np.prod(1 + r) - 1)})
+    # smoothed score along the threshold axis
+    sh = np.array([r["sharpe"] for r in rows])
+    for i, row in enumerate(rows):
+        row["score"] = float(sh[max(0, i - smooth):i + smooth + 1].mean())
+        row["eligible"] = bool(row["n_trades"] >= min_trades and row["score"] > 0
+                               and sum(s > 0 for s in row["sub_sharpe"]) >= min_pos_sub)
     ok = [r for r in rows if r["eligible"]]
     if not ok:
-        return float(config.NO_TRADE_THR), float(min(cap_grid)), rows
-    best = max(ok, key=lambda d: (round(d["score"], 6), d["thr"], -d["max_weight"]))
-    return best["thr"], best["max_weight"], rows
+        return float(config.NO_TRADE_THR), cap, rows
+    best = max(ok, key=lambda d: (round(d["score"], 6), d["thr"]))
+    return best["thr"], cap, rows
 
 
 def permutation_test(fwd: np.ndarray, locked: np.ndarray | None, t_all: np.ndarray, pos: np.ndarray,

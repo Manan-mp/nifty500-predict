@@ -37,7 +37,7 @@ flowchart LR
     F --> G[Time split<br/>70 / 15 / 15 with gaps]
     G --> H[Majority baseline]
     G --> I[LightGBM<br/>one global model per timeframe]
-    I --> J[Temperature scaling<br/>+ threshold and position cap on val]
+    I --> J[Temperature scaling<br/>+ threshold on val, top k per candle]
     H --> K[Test metrics + backtest<br/>results/metrics.json]
     J --> K
     J --> L[Live predict / scan]
@@ -87,7 +87,7 @@ look alike to the model.
 |---|---|
 | **Majority baseline** | Always predicts the most common class in the training data (Neutral). It sets the bar for raw accuracy. |
 | **LightGBM** | One global multiclass model per timeframe, trained on all stocks pooled. Sector is a categorical feature, classes are balanced with sample weights, and training stops early on the validation loss. Feature importance (gain) is saved. |
-| **Calibration and policy** | Temperature scaling fitted on validation. Then the confidence threshold (0.34–0.80, step 0.02) and the per-position cap (1, 2, 5, 10, 20% of capital) are picked together on validation by backtest Sharpe after costs. To keep the pick off isolated lucky grid cells, each pair is scored by the mean Sharpe over thresholds within ±2 grid steps, and it must have at least 200 validation trades and positive Sharpe in at least 2 of 3 consecutive validation sub-periods. If no pair passes, that model abstains (no signals). Only Up/Down calls above the threshold are signals; confident Neutral calls are not. |
+| **Calibration and policy** | Temperature scaling fitted on validation. Trading rule: top k above a confidence threshold. In each candle, only Up/Down calls with confidence at or above the threshold qualify, and at most the k = 10 most confident of them are traded (ranked by model confidence only), each with 1/10 of capital. k is fixed. The threshold (0.34–0.80, step 0.02) is picked on validation by backtest Sharpe after costs. To keep the pick off isolated lucky grid cells, each threshold is scored by the mean Sharpe over thresholds within ±2 grid steps, and it must have at least 200 validation trades and positive Sharpe in at least 2 of 3 consecutive validation sub-periods. If no threshold passes, that model abstains (no signals). Only Up/Down calls above the threshold are signals; confident Neutral calls are not. |
 
 A transformer sequence model was in the original plan but is **left out of this version** on
 purpose. The project stops at the baseline and LightGBM (see Future work).
@@ -211,9 +211,11 @@ Earlier results and the methodology behind them are archived in
 * **Backtest rules.** The backtest enters at the close of the signal candle and exits one
   candle later. It skips entries on candles that closed locked at a circuit limit (an order
   there would not fill; detected approximately as a close at the high or low after a move of
-  at least 4.5% on the day). Each position gets at most a fixed share of capital, picked on
-  validation from 1, 2, 5, 10 and 20%; the rest stays in cash. Without the cap, a candle with
-  a single signal put all capital into one stock, and without the circuit rule the 1d
+  at least 4.5% on the day). At most k = 10 positions are open per candle, each with 1/10 of
+  capital; unused slots stay in cash. Without a per-position limit, a candle with a single
+  signal put all capital into one stock. An earlier version picked a per-position cap
+  (1–20%) on validation, but the pick swung exposure between 33% and 66% across runs with
+  near-identical models, so the limit is now fixed. Without the circuit rule the 1d
   backtest showed +343%, mostly from trades that could not have been filled (see
   [`docs/RESULTS_V1.md`](docs/RESULTS_V1.md) and `scripts/diagnose_backtest.py`).
 * **Better than chance?** The permutation table compares the strategy with random stock
@@ -222,7 +224,7 @@ Earlier results and the methodology behind them are archived in
   at the same frequency mostly lose to costs, so a losing strategy can still have a low p.
 * **Walk-forward is the headline.** The single split scores one short test period (8–10 days
   for 5m and 15m). The walk-forward chains five out-of-sample periods, each with its own
-  retrained model and policy. "abstain" means validation found no threshold/cap pair that was
+  retrained model and policy. "abstain" means validation found no threshold that was
   robustly profitable, so that fold does not trade. No timeframe beats equal-weight buy &
   hold out of sample. 1d is profitable and beats random picks, but buy & hold is fully
   invested while the strategy is mostly in cash, long and short, holding one day. 1h shows no
@@ -288,7 +290,8 @@ app.py                    Gradio dashboard
 scripts/update_readme.py  fills the results section above from metrics.json
 scripts/diagnose_backtest.py  breaks a timeframe's backtest down by day, side and concentration
 tests/test_no_leakage.py  leakage tests
-tests/test_backtest.py    backtest rules (circuit locks, cap, signals, policy search)
+tests/test_backtest.py    backtest rules (circuit locks, top k, signals, policy search)
+tests/test_models.py      seed ensemble (averaging, save/load)
 notebooks/                Colab notebook
 run_all.sh                one-command pipeline
 ```
