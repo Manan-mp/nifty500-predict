@@ -152,6 +152,7 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict,
         "precision": stat("precision"), "coverage": stat("coverage"),
         "fold_return": stat("strategy", "cumulative_return"), "fold_sharpe": stat("strategy", "sharpe"),
         "thresholds": [r["threshold"] for r in rows], "caps": [r["max_weight"] for r in rows],
+        "folds_no_trade": int(sum(r["threshold"] > 1 for r in rows)),
     }
     if perm:
         summary["permutation"] = {"draws": perm}

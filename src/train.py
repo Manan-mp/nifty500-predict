@@ -83,7 +83,8 @@ def plot_equity(tf: str, curve: pd.DataFrame, bt: dict, out) -> None:
     ax.axhline(1, color="grey", lw=0.6, ls="--")
     ax.set_ylabel("Equity (start = 1)")
     ax.set_title(f"{tf}: test-set backtest, {bt['cost_per_side'] * 100:.2f}% cost per side, "
-                 f"threshold {bt['threshold']:.2f}, cap {bt['max_weight'] * 100:.0f}% per position",
+                 + ("no trades (validation found no robust policy)" if bt["threshold"] > 1 else
+                    f"threshold {bt['threshold']:.2f}, cap {bt['max_weight'] * 100:.0f}% per position"),
                  fontsize=10)
     ax.legend()
     fig.tight_layout()
@@ -138,7 +139,9 @@ def fit_evaluate(df: pd.DataFrame, feats: list[str], idx: dict, tf: str, mode: s
     }
     bt, curve = backtest.run_backtest(df.iloc[idx["test"]][BT_COLS], p_cal, thr, tf, max_weight=cap,
                                       perm_draws=perm_draws, keep_draws=keep_draws)
-    best_val = next(r for r in policy if r["thr"] == thr and r["max_weight"] == cap)
+    best_val = next((r for r in policy if r["thr"] == thr and r["max_weight"] == cap),
+                    {"thr": thr, "max_weight": cap, "n_trades": 0, "sharpe": 0.0, "score": 0.0,
+                     "cumulative_return": 0.0, "no_trade": True})
     return {"model": model, "cal": cal, "res": res, "bt": bt, "curve": curve, "prior": prior,
             "policy_search_val": policy, "policy_val": best_val, "t_lgb": t_lgb}
 
@@ -167,9 +170,10 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict) -
     model.save_model(str(mdir / "lgbm.txt"), num_iteration=model.best_iteration)
     imp = lgbm_mod.feature_importance(model)
     pv = out["policy_val"]
-    log.info("[%s] LightGBM best_iter %d (%.0fs); T %.3f; policy on val: thr %.2f cap %.0f%% "
-             "(val Sharpe %.2f, %d trades)", tf, model.best_iteration, out["t_lgb"], cal.temperature,
-             cal.threshold, bt["max_weight"] * 100, pv["sharpe"], pv["n_trades"])
+    log.info("[%s] LightGBM best_iter %d (%.0fs); T %.3f; policy on val: %s cap %.0f%% "
+             "(val Sharpe %.2f, smoothed %.2f, %d trades)", tf, model.best_iteration, out["t_lgb"],
+             cal.temperature, "NO TRADE" if pv.get("no_trade") else f"thr {cal.threshold:.2f}",
+             bt["max_weight"] * 100, pv["sharpe"], pv["score"], pv["n_trades"])
 
     rdir = paths["results"]
     curve.to_csv(rdir / f"equity_{tf}.csv", index=False)

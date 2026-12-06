@@ -87,7 +87,7 @@ look alike to the model.
 |---|---|
 | **Majority baseline** | Always predicts the most common class in the training data (Neutral). It sets the bar for raw accuracy. |
 | **LightGBM** | One global multiclass model per timeframe, trained on all stocks pooled. Sector is a categorical feature, classes are balanced with sample weights, and training stops early on the validation loss. Feature importance (gain) is saved. |
-| **Calibration and policy** | Temperature scaling fitted on validation. Then the confidence threshold (0.34–0.80, step 0.02) and the per-position cap (1, 2, 5, 10, 20% of capital) are picked together on validation by backtest Sharpe after costs, ignoring pairs with fewer than 200 validation trades. Only Up/Down calls above the threshold are signals; confident Neutral calls are not. |
+| **Calibration and policy** | Temperature scaling fitted on validation. Then the confidence threshold (0.34–0.80, step 0.02) and the per-position cap (1, 2, 5, 10, 20% of capital) are picked together on validation by backtest Sharpe after costs. To keep the pick off isolated lucky grid cells, each pair is scored by the mean Sharpe over thresholds within ±2 grid steps, and it must have at least 200 validation trades and positive Sharpe in at least 2 of 3 consecutive validation sub-periods. If no pair passes, that model abstains (no signals). Only Up/Down calls above the threshold are signals; confident Neutral calls are not. |
 
 A transformer sequence model was in the original plan but is **left out of this version** on
 purpose. The project stops at the baseline and LightGBM (see Future work).

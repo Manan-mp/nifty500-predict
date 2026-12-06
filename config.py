@@ -105,6 +105,13 @@ LGBM_EARLY_STOP = 50
 CONF_GRID = [round(x, 2) for x in np.arange(0.34, 0.801, 0.02)]
 DEFAULT_CONF = 0.60
 MIN_VAL_TRADES = 200           # policy search ignores threshold/cap pairs with fewer val trades
+# Robust policy search (single best grid cell proved unstable between near-identical models):
+POLICY_SMOOTH = 2              # score = mean val Sharpe over thresholds within +-2 grid steps
+POLICY_SUBPERIODS = 3          # val is cut into this many consecutive blocks ...
+POLICY_MIN_POSITIVE_SUB = 2    # ... and a pair must have positive Sharpe in at least this many
+# If no pair passes (positive smoothed Sharpe + sub-period check), the model abstains: the
+# threshold is set above any possible probability, so it produces no signals.
+NO_TRADE_THR = 1.01
 COST_PER_SIDE = 0.0005         # 0.05 % per side
 # A candle counts as circuit-locked if it closes at its high (low) and is up (down) at least
 # this much from the previous session's close. Entries on locked candles are skipped.

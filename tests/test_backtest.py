@@ -59,10 +59,71 @@ def test_choose_policy_respects_min_trades_and_prefers_profitable():
                                     cap_grid=[0.05, 0.2], cost=0.0, min_trades=50)
     assert thr in (0.5, 0.7) and len(table) == 6
     assert next(r for r in table if r["thr"] == 0.9)["n_trades"] == 0
-    # nothing qualifies -> fallback
+    # nothing qualifies -> abstain (no signals), smallest cap
     thr, cap, _ = choose_policy(meta, probs, y, "1d", thr_grid=[0.9], cap_grid=[0.05, 0.2],
                                 min_trades=50)
-    assert cap == 0.05
+    assert thr > 1 and cap == 0.05
+    assert positions(probs, thr).sum() == 0
+
+
+def _policy_case(n_t=90, n_s=20, seed=1):
+    rng = np.random.default_rng(seed)
+    dt = np.repeat(pd.date_range("2026-01-01", periods=n_t, freq="D"), n_s)
+    fwd = rng.normal(0, 0.01, n_t * n_s)
+    return dt, fwd, pd.DataFrame({"datetime": dt, "fwd_ret": fwd, "locked": 0})
+
+
+def test_choose_policy_abstains_when_every_pair_loses():
+    _, fwd, meta = _policy_case()
+    # confident Up exactly where the next return is negative -> every threshold loses
+    up = 0.40 + 0.4 * (fwd < 0)
+    probs = np.c_[np.full_like(up, 0.05), 0.95 - up, up]
+    thr, _, table = choose_policy(meta, probs, np.ones(len(fwd), int), "1d",
+                                  thr_grid=[0.5, 0.6, 0.7], cap_grid=[0.05], cost=0.0, min_trades=10)
+    assert thr > 1 and not any(r["eligible"] for r in table)
+
+
+def test_choose_policy_requires_most_subperiods_positive():
+    dt, fwd, meta = _policy_case()
+    # perfect calls only in the first third of validation, wrong calls afterwards, scaled so
+    # the full-period Sharpe is still positive: one good block out of three is not enough
+    first = dt < dt[len(dt) // 3]
+    fwd = np.where(first, np.abs(fwd) * 5, -np.abs(fwd))
+    meta["fwd_ret"] = fwd
+    probs = np.tile([0.05, 0.15, 0.80], (len(fwd), 1))
+    thr, _, table = choose_policy(meta, probs, np.full(len(fwd), 2), "1d", thr_grid=[0.5],
+                                  cap_grid=[0.05], cost=0.0, min_trades=10, smooth=0)
+    assert table[0]["sharpe"] > 0 and sum(s > 0 for s in table[0]["sub_sharpe"]) == 1
+    assert thr > 1
+
+
+def test_choose_policy_smoothing_skips_isolated_spike():
+    # Sharpe by threshold (one cap): an isolated spike at 0.6 vs a broad plateau at 0.8-0.9.
+    # Built from synthetic per-threshold signals: the model is right on a share of trades
+    # that depends on the threshold.
+    rng = np.random.default_rng(3)
+    n_t, n_s = 120, 30
+    dt = np.repeat(pd.date_range("2026-01-01", periods=n_t, freq="D"), n_s)
+    n = n_t * n_s
+    fwd = np.abs(rng.normal(0, 0.01, n))           # all positive: every long wins
+    conf = rng.choice([0.55, 0.61, 0.65, 0.75, 0.85, 0.95], size=n)
+    # make trades in the 0.61 bucket and in [0.65, 0.75) lose
+    loses = (conf == 0.65) | (conf == 0.75)
+    fwd = np.where(loses, -fwd * 3, fwd)
+    probs = np.c_[np.full(n, 0.02), 0.98 - conf, conf]
+    meta = pd.DataFrame({"datetime": dt, "fwd_ret": fwd, "locked": 0})
+    grid = [0.5, 0.6, 0.7, 0.8, 0.9]
+    kw = dict(thr_grid=grid, cap_grid=[0.05], cost=0.0, min_trades=10)
+    y = np.full(n, 2)
+    thr, _, table = choose_policy(meta, probs, y, "1d", smooth=1, **kw)
+    sh = [r["sharpe"] for r in table]
+    # score = mean Sharpe of the threshold and its neighbours (truncated at the grid edges)
+    for i, r in enumerate(table):
+        assert np.isclose(r["score"], np.mean(sh[max(0, i - 1):i + 2]))
+        assert len(r["sub_sharpe"]) == 3
+    # the smoothed pick is the best eligible neighbourhood, on the 0.8-0.9 plateau
+    assert thr == max((r for r in table if r["eligible"]), key=lambda r: r["score"])["thr"]
+    assert thr in (0.8, 0.9)
 
 
 def test_cap_limits_weight_and_leaves_cash():

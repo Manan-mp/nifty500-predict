@@ -42,9 +42,14 @@ def signal_card(r: dict) -> str:
     sig = r["signal"]
     color = COLORS.get(sig, "#6e7781")
     arrow = {"Up": "▲", "Down": "▼", "Neutral": "■"}.get(sig, "●")
-    sub = (f"Model leans <b>{r['prediction']}</b> but confidence {r['confidence']:.1%} is below the "
-           f"{r['threshold']:.0%} threshold." if sig == "No signal"
-           else f"Confidence {r['confidence']:.1%} (threshold {r['threshold']:.0%})")
+    if sig == "No signal" and r["threshold"] > 1:
+        sub = (f"Model leans <b>{r['prediction']}</b> ({r['confidence']:.1%}), but no confidence "
+               "threshold was profitable on validation, so this timeframe never signals.")
+    elif sig == "No signal":
+        sub = (f"Model leans <b>{r['prediction']}</b> but confidence {r['confidence']:.1%} is below the "
+               f"{r['threshold']:.0%} threshold.")
+    else:
+        sub = f"Confidence {r['confidence']:.1%} (threshold {r['threshold']:.0%})"
     return (f"<div class='signal-card' style='background:{color}'>"
             f"<p>{r['ticker']} · next {r['timeframe']} candle</p>"
             f"<h2>{arrow} {sig}</h2><p>{sub}</p>"

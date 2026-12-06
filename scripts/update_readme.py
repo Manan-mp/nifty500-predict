@@ -23,6 +23,10 @@ def pct(x) -> str:
     return "n/a" if x is None or x != x else f"{x * 100:.1f}%"
 
 
+def fmt_thr(t: float) -> str:
+    return "abstain" if t > 1 else f"{t:.2f}"
+
+
 def render_walkforward(rel: str) -> list[str]:
     p = ROOT / rel / "walkforward.json"
     if not p.exists():
@@ -36,8 +40,8 @@ def render_walkforward(rel: str) -> list[str]:
            f"{config.WF_TEST_FRAC:.0%} of each timeframe's history; each fold retrains on all earlier data "
            "and re-picks threshold and cap on its own validation set; generated "
            f"{w['generated_at']})", "",
-           "| Timeframe | Out-of-sample period | Accuracy (mean ± sd) | Macro-F1 (mean ± sd) | Signal precision | Return | Sharpe | Max drawdown | Buy & hold | Folds beating B&H | p (random stocks) | p (random direction) |",
-           "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+           "| Timeframe | Out-of-sample period | Accuracy (mean ± sd) | Macro-F1 (mean ± sd) | Signal precision | Thresholds per fold | Return | Sharpe | Max drawdown | Buy & hold | Folds beating B&H | p (random stocks) | p (random direction) |",
+           "|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
     for tf in tfs:
         s = w["timeframes"][tf]["summary"]
         o, b = s["oos_strategy"], s["oos_buy_hold"]
@@ -47,6 +51,7 @@ def render_walkforward(rel: str) -> list[str]:
         out.append(f"| {tf} | {s['test_start'][:10]} → {s['test_end'][:10]} | "
                    f"{pct(s['accuracy']['mean'])} ± {s['accuracy']['std'] * 100:.1f} | "
                    f"{s['macro_f1']['mean']:.3f} ± {s['macro_f1']['std']:.3f} | {pct(s['precision']['mean'])} | "
+                   f"{', '.join(fmt_thr(t) for t in s['thresholds'])} | "
                    f"{pct(o['cumulative_return'])} | {o['sharpe']:.2f} | {pct(o['max_drawdown'])} | "
                    f"{pct(b['cumulative_return'])} | {s['folds_beating_buy_hold']}/{s['n_folds']} | {p_rs} | {p_sg} |")
     out += ["", "| Timeframe | Walk-forward equity |", "|---|---|"]
@@ -77,10 +82,13 @@ def render(m: dict, rel: str) -> str:
             r = d["models"][k]
             out.append(f"| {tf} | {name} | {pct(r['accuracy'])} | {r['macro_f1']:.3f} | "
                        f"{pct(r['acc_at_thr'])} | {pct(r['coverage_at_thr'])} |")
-    thr = ", ".join(f"{tf}: {m['timeframes'][tf]['calibration']['threshold']:.2f}" for tf in tfs)
-    out += ["", f"Confidence thresholds picked on validation (with the position cap, by backtest "
-            f"Sharpe after costs): {thr}. The majority baseline never calls Up or Down, so it has "
-            "no signals.", ""]
+    thr = ", ".join(f"{tf}: {fmt_thr(m['timeframes'][tf]['calibration']['threshold'])}" for tf in tfs)
+    out += ["", f"Confidence thresholds picked on validation together with the position cap: {thr}. "
+            f"The pick maximises backtest Sharpe after costs averaged over neighbouring thresholds "
+            f"(±{config.POLICY_SMOOTH} grid steps) and must be profitable in at least "
+            f"{config.POLICY_MIN_POSITIVE_SUB} of {config.POLICY_SUBPERIODS} validation sub-periods; "
+            "if nothing passes, the model abstains (no trades). The majority baseline never calls "
+            "Up or Down, so it has no signals.", ""]
 
     out += ["**Backtest on the test set** (long confident Up, short confident Down, hold one candle, "
             f"{m['cost_per_side'] * 100:.2f}% cost per side, entries on circuit-locked candles skipped, "
