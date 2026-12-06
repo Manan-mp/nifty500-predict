@@ -128,8 +128,8 @@ def metrics_tables():
             r = d["models"][k]
             rows.append({"Timeframe": tf, "Model": name, "Accuracy": round(r["accuracy"], 4),
                          "Macro-F1": round(r["macro_f1"], 4),
-                         f"Acc @ thr": None if r["acc_at_thr"] != r["acc_at_thr"] else round(r["acc_at_thr"], 4),
-                         "Coverage @ thr": round(r["coverage_at_thr"], 4),
+                         "Signal precision": None if r["acc_at_thr"] != r["acc_at_thr"] else round(r["acc_at_thr"], 4),
+                         "Signal coverage": round(r["coverage_at_thr"], 4),
                          "Threshold": d["calibration"]["threshold"]})
         s, b = d["backtest"]["strategy"], d["backtest"]["buy_hold"]
         bt_rows.append({"Timeframe": tf, "Trades": s["n_trades"],

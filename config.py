@@ -100,9 +100,11 @@ LGBM_EARLY_STOP = 50
 
 
 # --------------------------------------------------------------------------- ensemble / backtest
-CONF_GRID = [round(x, 2) for x in np.arange(0.50, 0.801, 0.05)]
+# Threshold on the top class probability (3 classes, so it lies in [1/3, 1]). Chosen on
+# validation together with the position cap, by backtest Sharpe after costs.
+CONF_GRID = [round(x, 2) for x in np.arange(0.34, 0.801, 0.02)]
 DEFAULT_CONF = 0.60
-MIN_COVERAGE = 0.05            # threshold search ignores thresholds below this coverage
+MIN_VAL_TRADES = 200           # policy search ignores threshold/cap pairs with fewer val trades
 COST_PER_SIDE = 0.0005         # 0.05 % per side
 # A candle counts as circuit-locked if it closes at its high (low) and is up (down) at least
 # this much from the previous session's close. Entries on locked candles are skipped.
@@ -111,6 +113,12 @@ LOCK_MIN_DAY_MOVE = 0.045
 # The cap is picked on validation (best Sharpe) from this grid.
 MAX_WEIGHT_GRID = [0.01, 0.02, 0.05, 0.10, 0.20]
 PERM_DRAWS = 200               # permutation-test draws for the backtest p-values
+
+# --------------------------------------------------------------------------- walk-forward
+WF_FOLDS = 5                   # consecutive out-of-sample test blocks
+WF_TEST_FRAC = 0.5             # the test blocks together cover the last 50% of timestamps
+# Each fold trains on all history before its test block (expanding window); the last
+# VAL_FRAC / (TRAIN_FRAC + VAL_FRAC) of that history is the fold's validation set.
 
 
 def set_seeds(seed: int = SEED) -> None:

@@ -9,7 +9,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.backtest import candle_returns, positions, run_backtest  # noqa: E402
+from src.backtest import candle_returns, choose_policy, positions, run_backtest  # noqa: E402
+from src.ensemble import selective, signals  # noqa: E402
 from src.features import circuit_lock  # noqa: E402
 
 
@@ -35,6 +36,33 @@ def test_locked_entries_are_skipped():
     probs = np.array([[0.1, 0.2, 0.7], [0.7, 0.2, 0.1], [0.1, 0.2, 0.7], [0.7, 0.2, 0.1]])
     locked = np.array([1, -1, -1, 1])   # long@upper and short@lower blocked; the others not
     assert positions(probs, 0.5, locked).tolist() == [0, 0, 1, -1]
+
+
+def test_confident_neutral_is_not_a_signal():
+    probs = np.array([[0.1, 0.8, 0.1], [0.2, 0.3, 0.5], [0.45, 0.2, 0.35]])
+    assert signals(probs, 0.4).tolist() == ["No signal", "Up", "Down"]
+    acc, cov = selective(probs, np.array([1, 2, 1]), 0.4)
+    assert np.isclose(cov, 2 / 3) and np.isclose(acc, 0.5)
+
+
+def test_choose_policy_respects_min_trades_and_prefers_profitable():
+    rng = np.random.default_rng(0)
+    n_t, n_s = 60, 20
+    dt = np.repeat(pd.date_range("2026-01-01", periods=n_t, freq="D"), n_s)
+    fwd = rng.normal(0, 0.01, n_t * n_s)
+    # confident Up calls exactly where the next return is positive -> profitable at any thr
+    up = 0.40 + 0.4 * (fwd > 0)
+    probs = np.c_[np.full_like(up, 0.05), 0.95 - up, up]
+    meta = pd.DataFrame({"datetime": dt, "fwd_ret": fwd, "locked": 0})
+    y = np.where(fwd > 0, 2, 1)
+    thr, cap, table = choose_policy(meta, probs, y, "1d", thr_grid=[0.5, 0.7, 0.9],
+                                    cap_grid=[0.05, 0.2], cost=0.0, min_trades=50)
+    assert thr in (0.5, 0.7) and len(table) == 6
+    assert next(r for r in table if r["thr"] == 0.9)["n_trades"] == 0
+    # nothing qualifies -> fallback
+    thr, cap, _ = choose_policy(meta, probs, y, "1d", thr_grid=[0.9], cap_grid=[0.05, 0.2],
+                                min_trades=50)
+    assert cap == 0.05
 
 
 def test_cap_limits_weight_and_leaves_cash():

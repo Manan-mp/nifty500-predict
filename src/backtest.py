@@ -5,7 +5,8 @@ Rules:
 * Skip entries on circuit-locked candles (a long at an upper-circuit close, a short at a
   lower-circuit close would not fill).
 * Each trade gets min(1/n, max_weight) of capital, n = trades in that candle; the rest is
-  cash. max_weight is chosen on validation from config.MAX_WEIGHT_GRID (best Sharpe).
+  cash. max_weight and the confidence threshold are chosen together on validation
+  (choose_policy, best Sharpe after costs).
 * Permutation tests compare the result with random stock picks and random directions that
   keep the same per-candle exposure.
 """
@@ -15,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 import config
+from src.ensemble import signal_mask
 
 
 def _stats(r: pd.Series, periods_per_year: int) -> dict:
@@ -30,9 +32,9 @@ def _stats(r: pd.Series, periods_per_year: int) -> dict:
 
 def positions(probs: np.ndarray, threshold: float, locked: np.ndarray | None = None) -> np.ndarray:
     """+1 long / -1 short / 0 flat, with circuit-locked entries removed."""
-    conf, pred = probs.max(1), probs.argmax(1)
-    pos = np.where((pred == 2) & (conf >= threshold), 1,
-                   np.where((pred == 0) & (conf >= threshold), -1, 0))
+    pred = probs.argmax(1)
+    sig = signal_mask(probs, threshold)
+    pos = np.where(sig & (pred == 2), 1, np.where(sig & (pred == 0), -1, 0))
     if locked is not None:
         pos = np.where(pos * locked == 1, 0, pos)   # long & upper lock, or short & lower lock
     return pos
@@ -49,7 +51,7 @@ def candle_returns(t_idx: np.ndarray, net: np.ndarray, n_times: int, max_weight:
 
 def run_backtest(meta: pd.DataFrame, probs: np.ndarray, threshold: float, tf: str,
                  cost: float = config.COST_PER_SIDE, max_weight: float | None = None,
-                 perm_draws: int = 0) -> tuple[dict, pd.DataFrame]:
+                 perm_draws: int = 0, keep_draws: bool = False) -> tuple[dict, pd.DataFrame]:
     """meta: rows with ticker, datetime, fwd_ret, locked. probs: calibrated probabilities."""
     locked = meta["locked"].to_numpy() if "locked" in meta else None
     raw_pos = positions(probs, threshold)
@@ -82,28 +84,52 @@ def run_backtest(meta: pd.DataFrame, probs: np.ndarray, threshold: float, tf: st
     }
     if perm_draws:
         res["permutation"] = permutation_test(fwd, locked, t_all, pos, len(times), cost,
-                                              max_weight, perm_draws, res["strategy"]["cumulative_return"])
+                                              max_weight, perm_draws, res["strategy"]["cumulative_return"],
+                                              keep_draws)
     curve = pd.DataFrame({"datetime": times, "strategy": (1 + strat.to_numpy()).cumprod(),
                           "buy_hold": (1 + bh.to_numpy()).cumprod()})
     return res, curve
 
 
-def choose_max_weight(meta: pd.DataFrame, probs: np.ndarray, threshold: float, tf: str,
-                      grid: list[float] = config.MAX_WEIGHT_GRID) -> tuple[float, list[dict]]:
-    """Pick the per-position cap with the best Sharpe on validation (ties -> smaller cap)."""
+def choose_policy(meta: pd.DataFrame, probs: np.ndarray, y: np.ndarray, tf: str,
+                  thr_grid: list[float] = config.CONF_GRID,
+                  cap_grid: list[float] = config.MAX_WEIGHT_GRID,
+                  cost: float = config.COST_PER_SIDE,
+                  min_trades: int = config.MIN_VAL_TRADES) -> tuple[float, float, list[dict]]:
+    """Pick (confidence threshold, position cap) with the best backtest Sharpe on validation.
+
+    Pairs with fewer than `min_trades` trades are ignored. Ties go to the higher threshold,
+    then the smaller cap. Falls back to (DEFAULT_CONF, smallest cap) if nothing qualifies.
+    Returns (threshold, cap, table) where table has one row per pair.
+    """
+    locked = meta["locked"].to_numpy() if "locked" in meta else None
+    fwd = meta["fwd_ret"].to_numpy()
+    times, t_all = np.unique(meta["datetime"].to_numpy(), return_inverse=True)
+    ppy = config.PERIODS_PER_YEAR[tf]
     rows = []
-    for w in grid:
-        r, _ = run_backtest(meta, probs, threshold, tf, max_weight=w)
-        s = r["strategy"]
-        rows.append({"max_weight": w, "sharpe": s["sharpe"], "cumulative_return": s["cumulative_return"],
-                     "max_drawdown": s["max_drawdown"], "avg_exposure": s["avg_exposure"]})
-    best = max(rows, key=lambda d: (round(d["sharpe"], 6), -d["max_weight"]))
-    return float(best["max_weight"]), rows
+    for thr in thr_grid:
+        pos = positions(probs, thr, locked)
+        m = pos != 0
+        n_tr = int(m.sum())
+        net = pos[m] * fwd[m] - 2 * cost
+        prec = float((probs[m].argmax(1) == y[m]).mean()) if n_tr else float("nan")
+        for cap in cap_grid:
+            r = candle_returns(t_all[m], net, len(times), cap) if n_tr else np.zeros(len(times))
+            sd = r.std(ddof=1)
+            rows.append({"thr": float(thr), "max_weight": float(cap), "n_trades": n_tr,
+                         "precision": prec, "coverage": n_tr / len(fwd),
+                         "sharpe": float(r.mean() / sd * np.sqrt(ppy)) if sd > 0 else 0.0,
+                         "cumulative_return": float(np.prod(1 + r) - 1)})
+    ok = [r for r in rows if r["n_trades"] >= min_trades]
+    if not ok:
+        return float(config.DEFAULT_CONF), float(min(cap_grid)), rows
+    best = max(ok, key=lambda d: (round(d["sharpe"], 6), d["thr"], -d["max_weight"]))
+    return best["thr"], best["max_weight"], rows
 
 
 def permutation_test(fwd: np.ndarray, locked: np.ndarray | None, t_all: np.ndarray, pos: np.ndarray,
                      n_times: int, cost: float, max_weight: float | None, draws: int,
-                     actual: float) -> dict:
+                     actual: float, keep_draws: bool = False) -> dict:
     """Null distributions of the cumulative return with the same per-candle exposure.
 
     random_stocks: each candle keeps its number of longs and shorts, on random stocks that
@@ -141,10 +167,16 @@ def permutation_test(fwd: np.ndarray, locked: np.ndarray | None, t_all: np.ndarr
 
     out = {"draws": draws}
     for name, dist in (("random_stocks", np.asarray(rs)), ("random_sign", np.asarray(sg))):
-        out[name] = {
-            "median": float(np.median(dist)),
-            "q05": float(np.quantile(dist, 0.05)),
-            "q95": float(np.quantile(dist, 0.95)),
-            "p_value": float((np.sum(dist >= actual) + 1) / (draws + 1)),
-        }
+        out[name] = summarize_null(dist, actual)
+        if keep_draws:
+            out[name]["draws"] = dist.tolist()
     return out
+
+
+def summarize_null(dist: np.ndarray, actual: float) -> dict:
+    return {
+        "median": float(np.median(dist)),
+        "q05": float(np.quantile(dist, 0.05)),
+        "q95": float(np.quantile(dist, 0.95)),
+        "p_value": float((np.sum(dist >= actual) + 1) / (len(dist) + 1)),
+    }

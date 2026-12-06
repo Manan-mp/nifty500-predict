@@ -160,3 +160,23 @@ def test_real_data_htf_closed():
         assert (closes <= df["datetime"]).all()
     s = compute_splits(df["datetime"])
     assert s.train_end < s.val_start < s.test_start
+
+
+def test_walkforward_folds_are_ordered_with_gaps():
+    from src.walkforward import fold_index, make_folds
+
+    ts = pd.Series(pd.date_range("2020-01-01", periods=2000, freq="D"))
+    folds = make_folds(ts, n_folds=5, test_frac=0.5, gap=64)
+    pos = {t: i for i, t in enumerate(ts)}
+    prev_test_end = None
+    for f in folds:
+        assert pos[f["val_start"]] - pos[f["train_end"]] == 64 + 1
+        assert pos[f["test_start"]] - pos[f["val_end"]] == 64 + 1
+        assert f["train_end"] < f["val_start"] <= f["val_end"] < f["test_start"] <= f["test_end"]
+        if prev_test_end is not None:
+            assert pos[f["test_start"]] == pos[prev_test_end] + 1     # contiguous, no overlap
+        prev_test_end = f["test_end"]
+        idx = fold_index(ts, f)
+        assert ts[idx["train"]].max() < ts[idx["val"]].min() and ts[idx["val"]].max() < ts[idx["test"]].min()
+    assert folds[-1]["test_end"] == ts.iloc[-1]
+    assert pos[folds[0]["test_start"]] == 1000

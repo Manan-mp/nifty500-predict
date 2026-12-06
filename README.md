@@ -37,7 +37,7 @@ flowchart LR
     F --> G[Time split<br/>70 / 15 / 15 with gaps]
     G --> H[Majority baseline]
     G --> I[LightGBM<br/>one global model per timeframe]
-    I --> J[Temperature scaling<br/>+ confidence threshold on val]
+    I --> J[Temperature scaling<br/>+ threshold and position cap on val]
     H --> K[Test metrics + backtest<br/>results/metrics.json]
     J --> K
     J --> L[Live predict / scan]
@@ -87,7 +87,7 @@ look alike to the model.
 |---|---|
 | **Majority baseline** | Always predicts the most common class in the training data (Neutral). It sets the bar for raw accuracy. |
 | **LightGBM** | One global multiclass model per timeframe, trained on all stocks pooled. Sector is a categorical feature, classes are balanced with sample weights, and training stops early on the validation loss. Feature importance (gain) is saved. |
-| **Calibration** | Temperature scaling fitted on validation, followed by a search for the confidence threshold over 0.50–0.80 on validation. The search maximises accuracy × coverage^0.25, and thresholds with under 5% coverage are ignored. |
+| **Calibration and policy** | Temperature scaling fitted on validation. Then the confidence threshold (0.34–0.80, step 0.02) and the per-position cap (1, 2, 5, 10, 20% of capital) are picked together on validation by backtest Sharpe after costs, ignoring pairs with fewer than 200 validation trades. Only Up/Down calls above the threshold are signals; confident Neutral calls are not. |
 
 A transformer sequence model was in the original plan but is **left out of this version** on
 purpose. The project stops at the baseline and LightGBM (see Future work).
@@ -190,8 +190,8 @@ Earlier results and the methodology behind them are archived in
   exactly the Neutral share of the test set), so the majority baseline already has high raw accuracy, but it never predicts Up or Down, which shows in its low
   macro-F1. LightGBM is trained with balanced class weights, so it deliberately gives up raw
   accuracy to detect Up and Down moves. Its macro-F1 is the fair comparison with the baseline.
-* **Confident signals.** "Accuracy when confident" and "Coverage" show what happens when you
-  act only on predictions above the threshold.
+* **Signals.** "Signal precision" is the accuracy of the Up/Down calls above the threshold,
+  and "Coverage" is the share of candles that produce such a call.
 * **Backtest rules.** The backtest enters at the close of the signal candle and exits one
   candle later. It skips entries on candles that closed locked at a circuit limit (an order
   there would not fill; detected approximately as a close at the high or low after a move of
@@ -223,6 +223,7 @@ python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m src.data [--quick] [--refresh]     # download + cache (skipped if the cache is under 12 h old)
 python -m src.train [--quick]                # train, evaluate, save models, metrics and plots
+python -m src.walkforward [--quick]          # walk-forward evaluation (5 folds, ~15-25 min full)
 pytest -q                                    # leakage tests
 python scripts/update_readme.py              # write the real metrics into this README
 python app.py [--share]                      # dashboard at http://127.0.0.1:7860
@@ -252,13 +253,16 @@ src/data.py               batched yfinance download, IST conversion, parquet cac
 src/features.py           indicators, market context, multi-timeframe merge, labels
 src/dataset.py            time-based splits with gaps
 src/models/lgbm.py        global LightGBM model
-src/ensemble.py           temperature scaling and confidence threshold
+src/ensemble.py           temperature scaling and signal definition
 src/backtest.py           one-candle long/short backtest vs buy & hold
 src/train.py              trains and evaluates every timeframe, writes results/
+src/walkforward.py        walk-forward evaluation over consecutive test blocks
 src/predict.py            live predict(ticker, tf) and scan(tf)
 app.py                    Gradio dashboard
 scripts/update_readme.py  fills the results section above from metrics.json
+scripts/diagnose_backtest.py  breaks a timeframe's backtest down by day, side and concentration
 tests/test_no_leakage.py  leakage tests
+tests/test_backtest.py    backtest rules (circuit locks, cap, signals, policy search)
 notebooks/                Colab notebook
 run_all.sh                one-command pipeline
 ```

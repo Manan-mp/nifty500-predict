@@ -102,6 +102,47 @@ def plot_importance(tf: str, imp: dict, out, top: int = 20) -> None:
     plt.close(fig)
 
 
+# --------------------------------------------------------------------------- fit + evaluate
+BT_COLS = ["ticker", "datetime", "fwd_ret", "locked"]
+
+
+def fit_evaluate(df: pd.DataFrame, feats: list[str], idx: dict, tf: str, mode: str,
+                 perm_draws: int = 0, keep_draws: bool = False) -> dict:
+    """Train on idx['train'], calibrate and pick (threshold, cap) on idx['val'], score idx['test'].
+
+    Used by the single split (src.train) and by every walk-forward fold (src.walkforward).
+    """
+    y = df["label"].to_numpy()
+    y_va, y_te = y[idx["val"]], y[idx["test"]]
+    X = df[feats + ["sector"]]
+
+    t0 = time.time()
+    model = lgbm_mod.train_lgbm(X.iloc[idx["train"]], y[idx["train"]], X.iloc[idx["val"]], y_va,
+                                rounds=config.LGBM_ROUNDS[mode])
+    p_va = lgbm_mod.predict_proba(model, X.iloc[idx["val"]])
+    p_te = lgbm_mod.predict_proba(model, X.iloc[idx["test"]])
+    t_lgb = time.time() - t0
+
+    # calibration (temperature), then threshold + position cap: validation only
+    cal = ensemble.Calibrator().fit(p_va, y_va)
+    p_va_cal, p_cal = cal.transform(p_va), cal.transform(p_te)
+    thr, cap, policy = backtest.choose_policy(df.iloc[idx["val"]][BT_COLS], p_va_cal, y_va, tf)
+    cal.threshold = thr
+
+    prior = np.bincount(y[idx["train"]], minlength=3) / len(idx["train"])
+    p_base = np.tile(prior, (len(y_te), 1))
+    res = {
+        "baseline": evaluate(p_base, y_te, thr),
+        "lgbm": evaluate(p_te, y_te, thr),
+        "lgbm_calibrated": evaluate(p_cal, y_te, thr),
+    }
+    bt, curve = backtest.run_backtest(df.iloc[idx["test"]][BT_COLS], p_cal, thr, tf, max_weight=cap,
+                                      perm_draws=perm_draws, keep_draws=keep_draws)
+    best_val = next(r for r in policy if r["thr"] == thr and r["max_weight"] == cap)
+    return {"model": model, "cal": cal, "res": res, "bt": bt, "curve": curve, "prior": prior,
+            "policy_search_val": policy, "policy_val": best_val, "t_lgb": t_lgb}
+
+
 # --------------------------------------------------------------------------- per timeframe
 def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict) -> dict:
     mode = "quick" if quick else "full"
@@ -117,47 +158,19 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict) -
     splits = compute_splits(df["datetime"])
     split = assign_split(df, splits)
     idx = {k: np.where(split == k)[0] for k in ("train", "val", "test")}
-    y = df["label"].to_numpy()
-    y_va, y_te = y[idx["val"]], y[idx["test"]]
+    y_te = df["label"].to_numpy()[idx["test"]]
     log.info("[%s] %d tickers, rows train/val/test = %d/%d/%d, %d features", tf,
              df["ticker"].nunique(), len(idx["train"]), len(idx["val"]), len(idx["test"]), len(feats))
 
-    # ---------------- LightGBM
-    t0 = time.time()
-    X = df[feats + ["sector"]]
-    model = lgbm_mod.train_lgbm(X.iloc[idx["train"]], y[idx["train"]], X.iloc[idx["val"]], y_va,
-                                rounds=config.LGBM_ROUNDS[mode])
-    p_va = lgbm_mod.predict_proba(model, X.iloc[idx["val"]])
-    p_te = lgbm_mod.predict_proba(model, X.iloc[idx["test"]])
+    out = fit_evaluate(df, feats, idx, tf, mode, perm_draws=config.PERM_DRAWS)
+    model, cal, res, bt, curve, prior = (out[k] for k in ("model", "cal", "res", "bt", "curve", "prior"))
     model.save_model(str(mdir / "lgbm.txt"), num_iteration=model.best_iteration)
     imp = lgbm_mod.feature_importance(model)
-    t_lgb = time.time() - t0
-    log.info("[%s] LightGBM: best_iter %d, raw test acc %.4f (%.0fs)", tf, model.best_iteration,
-             (p_te.argmax(1) == y_te).mean(), t_lgb)
+    pv = out["policy_val"]
+    log.info("[%s] LightGBM best_iter %d (%.0fs); T %.3f; policy on val: thr %.2f cap %.0f%% "
+             "(val Sharpe %.2f, %d trades)", tf, model.best_iteration, out["t_lgb"], cal.temperature,
+             cal.threshold, bt["max_weight"] * 100, pv["sharpe"], pv["n_trades"])
 
-    # ---------------- Calibration + threshold (val only)
-    cal = ensemble.Calibrator().fit(p_va, y_va)
-    p_cal = cal.transform(p_te)
-    thr = cal.threshold
-    log.info("[%s] calibration: T %.3f, threshold %.2f", tf, cal.temperature, thr)
-
-    # ---------------- Evaluation on test
-    prior = np.bincount(y[idx["train"]], minlength=3) / len(idx["train"])
-    p_base = np.tile(prior, (len(y_te), 1))
-    res = {
-        "baseline": evaluate(p_base, y_te, thr),
-        "lgbm": evaluate(p_te, y_te, thr),
-        "lgbm_calibrated": evaluate(p_cal, y_te, thr),
-    }
-
-    # ---------------- Backtest: position cap picked on val, test scored once
-    bt_cols = ["ticker", "datetime", "fwd_ret", "locked"]
-    cap, cap_table = backtest.choose_max_weight(df.iloc[idx["val"]][bt_cols], cal.transform(p_va), thr, tf)
-    log.info("[%s] position cap picked on val: %.0f%%", tf, cap * 100)
-    test_meta = df.iloc[idx["test"]][bt_cols]
-    bt, curve = backtest.run_backtest(test_meta, p_cal, thr, tf, max_weight=cap,
-                                      perm_draws=config.PERM_DRAWS)
-    bt["max_weight_search_val"] = cap_table
     rdir = paths["results"]
     curve.to_csv(rdir / f"equity_{tf}.csv", index=False)
     plot_confusions(tf, res, rdir / f"confusion_{tf}.png")
@@ -166,13 +179,13 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict) -
 
     meta = {
         "tf": tf, "mode": mode, "features": feats, "sectors": sectors,
-        "calibration": cal.to_dict(),
+        "calibration": cal.to_dict(), "max_weight": bt["max_weight"],
         "tickers": sorted(df["ticker"].unique().tolist()),
         "splits": splits.as_dict(), "trained_at": datetime.now().isoformat(timespec="seconds"),
     }
     (mdir / "meta.json").write_text(json.dumps(meta, indent=1))
-    log.info("[%s] test: baseline acc %.4f | LightGBM acc %.4f F1 %.4f | at thr: acc %.4f cov %.4f | "
-             "backtest %d trades, cum %.4f vs B&H %.4f", tf, res["baseline"]["accuracy"],
+    log.info("[%s] test: baseline acc %.4f | LightGBM acc %.4f F1 %.4f | signals: precision %.4f "
+             "coverage %.4f | backtest %d trades, cum %.4f vs B&H %.4f", tf, res["baseline"]["accuracy"],
              res["lgbm_calibrated"]["accuracy"], res["lgbm_calibrated"]["macro_f1"],
              res["lgbm_calibrated"]["acc_at_thr"], res["lgbm_calibrated"]["coverage_at_thr"],
              bt["strategy"]["n_trades"], bt["strategy"]["cumulative_return"],
@@ -186,12 +199,13 @@ def run_timeframe(tf: str, quick: bool, universe: pd.DataFrame, sectors: dict) -
         "class_balance_test": {c: float(p) for c, p in
                                zip(config.CLASSES, np.bincount(y_te, minlength=3) / len(y_te))},
         "calibration": cal.to_dict(),
-        "threshold_search_val": cal.threshold_table,
+        "policy_val": pv,
+        "policy_search_val": out["policy_search_val"],
         "models": res,
         "backtest": bt,
         "lgbm_best_iteration": int(model.best_iteration),
         "feature_importance_top20": dict(list(imp.items())[:20]),
-        "seconds": {"lgbm": round(t_lgb, 1), "total": round(time.time() - t_start, 1)},
+        "seconds": {"lgbm": round(out["t_lgb"], 1), "total": round(time.time() - t_start, 1)},
     }
 
 
