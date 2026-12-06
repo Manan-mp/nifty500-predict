@@ -1,0 +1,1166 @@
+{
+ "timeframes": {
+  "5m": {
+   "summary": {
+    "n_folds": 5,
+    "window": "expanding",
+    "test_start": "2026-10-22 11:25:00",
+    "test_end": "2026-12-04 15:20:00",
+    "oos_strategy": {
+     "cumulative_return": 0.02908103542836482,
+     "sharpe": 4.166149940401398,
+     "max_drawdown": -0.011920179904135297,
+     "n_trades": 2740
+    },
+    "oos_buy_hold": {
+     "cumulative_return": 0.06380752498807518,
+     "sharpe": 3.7544844107559037,
+     "max_drawdown": -0.037998539920818364
+    },
+    "folds_beating_buy_hold": 3,
+    "folds_positive": 2,
+    "accuracy": {
+     "mean": 0.39119313974674846,
+     "std": 0.08457405780334877,
+     "min": 0.2853577907308673,
+     "max": 0.46783811536743614
+    },
+    "macro_f1": {
+     "mean": 0.3319131698482243,
+     "std": 0.059520282242792606,
+     "min": 0.24941598350109775,
+     "max": 0.38600111896910033
+    },
+    "baseline_acc": {
+     "mean": 0.637766922873008,
+     "std": 0.006539836314421743,
+     "min": 0.6278810648544619,
+     "max": 0.6453093361254226
+    },
+    "precision": {
+     "mean": 0.3382791121921557,
+     "std": 0.010147595035574658,
+     "min": 0.3311036789297659,
+     "max": 0.34545454545454546
+    },
+    "coverage": {
+     "mean": 0.002529948733021237,
+     "std": 0.004286962234487328,
+     "min": 0.0,
+     "max": 0.009896102458108806
+    },
+    "fold_return": {
+     "mean": 0.005791224972307507,
+     "std": 0.0102584672337344,
+     "min": 0.0,
+     "max": 0.023681525090097688
+    },
+    "fold_sharpe": {
+     "mean": 2.537710492446234,
+     "std": 4.354165598570847,
+     "min": 0.0,
+     "max": 10.054749459901469
+    },
+    "thresholds": [
+     1.01,
+     1.01,
+     1.01,
+     0.64,
+     0.66
+    ],
+    "caps": [
+     0.01,
+     0.01,
+     0.01,
+     0.2,
+     0.2
+    ],
+    "folds_no_trade": 3,
+    "permutation": {
+     "draws": 100,
+     "random_stocks": {
+      "median": -0.02586056007651688,
+      "q05": -0.03582475887109052,
+      "q95": -0.014617344498796422,
+      "p_value": 0.009900990099009901
+     },
+     "random_sign": {
+      "median": -0.04064814161564384,
+      "q05": -0.054376855704374887,
+      "q95": -0.018994506575704215,
+      "p_value": 0.009900990099009901
+     }
+    }
+   },
+   "folds": [
+    {
+     "train_end": "2026-10-12 13:30:00",
+     "val_start": "2026-10-13 12:40:00",
+     "val_end": "2026-10-21 12:15:00",
+     "test_start": "2026-10-22 11:25:00",
+     "test_end": "2026-10-30 10:55:00",
+     "fold": 1,
+     "n_rows": {
+      "train": 837189,
+      "val": 180006,
+      "test": 217194
+     },
+     "best_iteration": 22,
+     "temperature": 1.00159622044383,
+     "threshold": 1.01,
+     "max_weight": 0.01,
+     "val_sharpe": 0.0,
+     "baseline_acc": 0.6278810648544619,
+     "accuracy": 0.2853577907308673,
+     "macro_f1": 0.24941598350109775,
+     "precision": NaN,
+     "coverage": 0.0,
+     "strategy": {
+      "cumulative_return": 0.0,
+      "sharpe": 0.0,
+      "max_drawdown": 0.0,
+      "n_trades": 0,
+      "win_rate": NaN,
+      "avg_exposure": 0.0,
+      "n_blocked_circuit": 0
+     },
+     "buy_hold": {
+      "cumulative_return": -0.007719312913195053,
+      "sharpe": -1.6619003579985752,
+      "max_drawdown": -0.037998539920818364
+     },
+     "p_random_stocks": 1.0,
+     "p_random_sign": 1.0
+    },
+    {
+     "train_end": "2026-10-19 12:55:00",
+     "val_start": "2026-10-21 12:05:00",
+     "val_end": "2026-10-29 11:50:00",
+     "test_start": "2026-10-30 11:00:00",
+     "test_end": "2026-11-09 10:25:00",
+     "fold": 2,
+     "n_rows": {
+      "train": 1015679,
+      "val": 218701,
+      "test": 216803
+     },
+     "best_iteration": 9,
+     "temperature": 4.999994264272714,
+     "threshold": 1.01,
+     "max_weight": 0.01,
+     "val_sharpe": 0.0,
+     "baseline_acc": 0.6453093361254226,
+     "accuracy": 0.31461741765565976,
+     "macro_f1": 0.2892506018225074,
+     "precision": NaN,
+     "coverage": 0.0,
+     "strategy": {
+      "cumulative_return": 0.0,
+      "sharpe": 0.0,
+      "max_drawdown": 0.0,
+      "n_trades": 0,
+      "win_rate": NaN,
+      "avg_exposure": 0.0,
+      "n_blocked_circuit": 0
+     },
+     "buy_hold": {
+      "cumulative_return": 0.0570893766531837,
+      "sharpe": 13.88144119206866,
+      "max_drawdown": -0.019245998743524506
+     },
+     "p_random_stocks": 1.0,
+     "p_random_sign": 1.0
+    },
+    {
+     "train_end": "2026-10-27 12:10:00",
+     "val_start": "2026-10-28 11:20:00",
+     "val_end": "2026-11-06 11:20:00",
+     "test_start": "2026-11-09 10:30:00",
+     "test_end": "2026-11-18 10:00:00",
+     "fold": 3,
+     "n_rows": {
+      "train": 1194333,
+      "val": 256803,
+      "test": 217332
+     },
+     "best_iteration": 53,
+     "temperature": 0.8342911754075858,
+     "threshold": 1.01,
+     "max_weight": 0.01,
+     "val_sharpe": 0.0,
+     "baseline_acc": 0.6362845784329966,
+     "accuracy": 0.45033865238437043,
+     "macro_f1": 0.37429262916338907,
+     "precision": NaN,
+     "coverage": 0.0,
+     "strategy": {
+      "cumulative_return": 0.0,
+      "sharpe": 0.0,
+      "max_drawdown": 0.0,
+      "n_trades": 0,
+      "win_rate": NaN,
+      "avg_exposure": 0.0,
+      "n_blocked_circuit": 0
+     },
+     "buy_hold": {
+      "cumulative_return": 0.005955973284148541,
+      "sharpe": 2.0832023344782598,
+      "max_drawdown": -0.02151398477999511
+     },
+     "p_random_stocks": 1.0,
+     "p_random_sign": 1.0
+    },
+    {
+     "train_end": "2026-11-03 11:25:00",
+     "val_start": "2026-11-04 10:35:00",
+     "val_end": "2026-11-17 10:55:00",
+     "test_start": "2026-11-18 10:05:00",
+     "test_end": "2026-11-27 09:30:00",
+     "fold": 4,
+     "n_rows": {
+      "train": 1372949,
+      "val": 295518,
+      "test": 216752
+     },
+     "best_iteration": 53,
+     "temperature": 0.7306163869895524,
+     "threshold": 0.64,
+     "max_weight": 0.2,
+     "val_sharpe": 9.078737104599158,
+     "baseline_acc": 0.6378164907359563,
+     "accuracy": 0.43781372259540857,
+     "macro_f1": 0.36060551578502675,
+     "precision": 0.34545454545454546,
+     "coverage": 0.009896102458108806,
+     "strategy": {
+      "cumulative_return": 0.023681525090097688,
+      "sharpe": 10.054749459901469,
+      "max_drawdown": -0.011920179904135297,
+      "n_trades": 2142,
+      "win_rate": 0.39915966386554624,
+      "avg_exposure": 0.07027027027027027,
+      "n_blocked_circuit": 3
+     },
+     "buy_hold": {
+      "cumulative_return": 0.010511289799969958,
+      "sharpe": 4.29755026613544,
+      "max_drawdown": -0.010318105122819499
+     },
+     "p_random_stocks": 0.009900990099009901,
+     "p_random_sign": 0.009900990099009901
+    },
+    {
+     "train_end": "2026-11-11 10:40:00",
+     "val_start": "2026-11-12 09:50:00",
+     "val_end": "2026-11-26 10:25:00",
+     "test_start": "2026-11-27 09:35:00",
+     "test_end": "2026-12-04 15:20:00",
+     "fold": 5,
+     "n_rows": {
+      "train": 1551712,
+      "val": 333514,
+      "test": 217167
+     },
+     "best_iteration": 53,
+     "temperature": 0.7620267877235756,
+     "threshold": 0.66,
+     "max_weight": 0.2,
+     "val_sharpe": 11.078777576081697,
+     "baseline_acc": 0.6415431442162023,
+     "accuracy": 0.46783811536743614,
+     "macro_f1": 0.38600111896910033,
+     "precision": 0.3311036789297659,
+     "coverage": 0.00275364120699738,
+     "strategy": {
+      "cumulative_return": 0.005274599771439847,
+      "sharpe": 2.633803002329701,
+      "max_drawdown": -0.00715518263677406,
+      "n_trades": 598,
+      "win_rate": 0.34782608695652173,
+      "avg_exposure": 0.016179775280898877,
+      "n_blocked_circuit": 0
+     },
+     "buy_hold": {
+      "cumulative_return": -0.00230759248903023,
+      "sharpe": -0.8916917352393773,
+      "max_drawdown": -0.017460782612643833
+     },
+     "p_random_stocks": 0.009900990099009901,
+     "p_random_sign": 0.0297029702970297
+    }
+   ]
+  },
+  "15m": {
+   "summary": {
+    "n_folds": 5,
+    "window": "expanding",
+    "test_start": "2026-10-22 15:15:00",
+    "test_end": "2026-12-04 15:00:00",
+    "oos_strategy": {
+     "cumulative_return": 0.028714168315113753,
+     "sharpe": 3.077225482508896,
+     "max_drawdown": -0.015373477723110596,
+     "n_trades": 2329
+    },
+    "oos_buy_hold": {
+     "cumulative_return": 0.06909298646262108,
+     "sharpe": 3.9163296214650862,
+     "max_drawdown": -0.023651445199251664
+    },
+    "folds_beating_buy_hold": 2,
+    "folds_positive": 1,
+    "accuracy": {
+     "mean": 0.4189028445499779,
+     "std": 0.13520765052631278,
+     "min": 0.18268853378188954,
+     "max": 0.5239397892905742
+    },
+    "macro_f1": {
+     "mean": 0.32054148414777195,
+     "std": 0.10594938148423413,
+     "min": 0.13461361370389469,
+     "max": 0.40178041732248043
+    },
+    "baseline_acc": {
+     "mean": 0.6596629262323677,
+     "std": 0.006167081556158212,
+     "min": 0.6531679282310064,
+     "max": 0.6687148408456435
+    },
+    "precision": {
+     "mean": 0.415142492556359,
+     "std": NaN,
+     "min": 0.415142492556359,
+     "max": 0.415142492556359
+    },
+    "coverage": {
+     "mean": 0.0065909728062797865,
+     "std": 0.014737863232694154,
+     "min": 0.0,
+     "max": 0.03295486403139893
+    },
+    "fold_return": {
+     "mean": 0.0057428336630227506,
+     "std": 0.01284136645399299,
+     "min": 0.0,
+     "max": 0.028714168315113753
+    },
+    "fold_sharpe": {
+     "mean": 1.3765201856593396,
+     "std": 3.0779927075349143,
+     "min": 0.0,
+     "max": 6.882600928296698
+    },
+    "thresholds": [
+     1.01,
+     0.58,
+     1.01,
+     1.01,
+     1.01
+    ],
+    "caps": [
+     0.01,
+     0.2,
+     0.01,
+     0.01,
+     0.01
+    ],
+    "folds_no_trade": 4,
+    "permutation": {
+     "draws": 100,
+     "random_stocks": {
+      "median": 0.00877889957841338,
+      "q05": -0.0011413623768456167,
+      "q95": 0.01593044760737091,
+      "p_value": 0.009900990099009901
+     },
+     "random_sign": {
+      "median": -0.017079098902325285,
+      "q05": -0.024906060632231893,
+      "q95": -0.008646975215227516,
+      "p_value": 0.009900990099009901
+     }
+    }
+   },
+   "folds": [
+    {
+     "train_end": "2026-10-08 13:00:00",
+     "val_start": "2026-10-13 10:30:00",
+     "val_end": "2026-10-19 11:30:00",
+     "test_start": "2026-10-22 15:15:00",
+     "test_end": "2026-10-30 13:45:00",
+     "fold": 1,
+     "n_rows": {
+      "train": 240486,
+      "val": 51585,
+      "test": 71340
+     },
+     "best_iteration": 28,
+     "temperature": 0.49795140993855436,
+     "threshold": 1.01,
+     "max_weight": 0.01,
+     "val_sharpe": 0.0,
+     "baseline_acc": 0.6550883095037847,
+     "accuracy": 0.18268853378188954,
+     "macro_f1": 0.13461361370389469,
+     "precision": NaN,
+     "coverage": 0.0,
+     "strategy": {
+      "cumulative_return": 0.0,
+      "sharpe": 0.0,
+      "max_drawdown": 0.0,
+      "n_trades": 0,
+      "win_rate": NaN,
+      "avg_exposure": 0.0,
+      "n_blocked_circuit": 0
+     },
+     "buy_hold": {
+      "cumulative_return": -0.005592788272254956,
+      "sharpe": -1.1652019079587481,
+      "max_drawdown": -0.0219300693037906
+     },
+     "p_random_stocks": 1.0,
+     "p_random_sign": 1.0
+    },
+    {
+     "train_end": "2026-10-15 11:45:00",
+     "val_start": "2026-10-21 09:15:00",
+     "val_end": "2026-10-28 10:15:00",
+     "test_start": "2026-10-30 14:00:00",
+     "test_end": "2026-11-09 12:30:00",
+     "fold": 2,
+     "n_rows": {
+      "train": 299353,
+      "val": 63960,
+      "test": 71340
+     },
+     "best_iteration": 27,
+     "temperature": 0.6551002167387092,
+     "threshold": 0.58,
+     "max_weight": 0.2,
+     "val_sharpe": 6.057838423150601,
+     "baseline_acc": 0.6590832632464255,
+     "accuracy": 0.46459209419680403,
+     "macro_f1": 0.34828194764326376,
+     "precision": 0.415142492556359,
+     "coverage": 0.03295486403139893,
+     "strategy": {
+      "cumulative_return": 0.028714168315113753,
+      "sharpe": 6.882600928296698,
+      "max_drawdown": -0.015373477723110596,
+      "n_trades": 2329,
+      "win_rate": 0.48389866895663375,
+      "avg_exposure": 0.10896551724137932,
+      "n_blocked_circuit": 22
+     },
+     "buy_hold": {
+      "cumulative_return": 0.05879505266003515,
+      "sharpe": 13.466921017081878,
+      "max_drawdown": -0.018391863865394598
+     },
+     "p_random_stocks": 0.009900990099009901,
+     "p_random_sign": 0.009900990099009901
+    },
+    {
+     "train_end": "2026-10-23 10:15:00",
+     "val_start": "2026-10-27 14:00:00",
+     "val_end": "2026-11-04 15:15:00",
+     "test_start": "2026-11-09 12:45:00",
+     "test_end": "2026-11-18 11:15:00",
+     "fold": 3,
+     "n_rows": {
+      "train": 357901,
+      "val": 76752,
+      "test": 71336
+     },
+     "best_iteration": 21,
+     "temperature": 0.6450237665800037,
+     "threshold": 1.01,
+     "max_weight": 0.01,
+     "val_sharpe": 0.0,
+     "baseline_acc": 0.6622602893349782,
+     "accuracy": 0.4450207468879668,
+     "macro_f1": 0.357995585403111,
+     "precision": NaN,
+     "coverage": 0.0,
+     "strategy": {
+      "cumulative_return": 0.0,
+      "sharpe": 0.0,
+      "max_drawdown": 0.0,
+      "n_trades": 0,
+      "win_rate": NaN,
+      "avg_exposure": 0.0,
+      "n_blocked_circuit": 0
+     },
+     "buy_hold": {
+      "cumulative_return": 0.0028093707353755715,
+      "sharpe": 0.9511223725124897,
+      "max_drawdown": -0.021812996406054497
+     },
+     "p_random_stocks": 1.0,
+     "p_random_sign": 1.0
+    },
+    {
+     "train_end": "2026-10-29 15:00:00",
+     "val_start": "2026-11-03 12:30:00",
+     "val_end": "2026-11-13 14:00:00",
+     "test_start": "2026-11-18 11:30:00",
+     "test_end": "2026-11-27 10:00:00",
+     "fold": 4,
+     "n_rows": {
+      "train": 416449,
+      "val": 89540,
+      "test": 71340
+     },
+     "best_iteration": 21,
+     "temperature": 0.44155414361994955,
+     "threshold": 1.01,
+     "max_weight": 0.01,
+     "val_sharpe": 0.0,
+     "baseline_acc": 0.6531679282310064,
+     "accuracy": 0.4782730585926549,
+     "macro_f1": 0.3600358566661097,
+     "precision": NaN,
+     "coverage": 0.0,
+     "strategy": {
+      "cumulative_return": 0.0,
+      "sharpe": 0.0,
+      "max_drawdown": 0.0,
+      "n_trades": 0,
+      "win_rate": NaN,
+      "avg_exposure": 0.0,
+      "n_blocked_circuit": 0
+     },
+     "buy_hold": {
+      "cumulative_return": 0.012604635726409796,
+      "sharpe": 4.920249382065201,
+      "max_drawdown": -0.009259487701206992
+     },
+     "p_random_stocks": 1.0,
+     "p_random_sign": 1.0
+    },
+    {
+     "train_end": "2026-11-05 13:45:00",
+     "val_start": "2026-11-11 11:15:00",
+     "val_end": "2026-11-23 12:45:00",
+     "test_start": "2026-11-27 10:15:00",
+     "test_end": "2026-12-04 15:00:00",
+     "fold": 5,
+     "n_rows": {
+      "train": 475489,
+      "val": 101840,
+      "test": 71283
+     },
+     "best_iteration": 26,
+     "temperature": 0.5601086085133254,
+     "threshold": 1.01,
+     "max_weight": 0.01,
+     "val_sharpe": 0.0,
+     "baseline_acc": 0.6687148408456435,
+     "accuracy": 0.5239397892905742,
+     "macro_f1": 0.40178041732248043,
+     "precision": NaN,
+     "coverage": 0.0,
+     "strategy": {
+      "cumulative_return": 0.0,
+      "sharpe": 0.0,
+      "max_drawdown": 0.0,
+      "n_trades": 0,
+      "win_rate": NaN,
+      "avg_exposure": 0.0,
+      "n_blocked_circuit": 0
+     },
+     "buy_hold": {
+      "cumulative_return": -4.370896712457828e-05,
+      "sharpe": 0.03298098184435348,
+      "max_drawdown": -0.015346343045571809
+     },
+     "p_random_stocks": 1.0,
+     "p_random_sign": 1.0
+    }
+   ]
+  },
+  "1h": {
+   "summary": {
+    "n_folds": 5,
+    "window": "expanding",
+    "test_start": "2025-06-18 13:15:00",
+    "test_end": "2026-12-04 14:15:00",
+    "oos_strategy": {
+     "cumulative_return": -0.05076750391577567,
+     "sharpe": -0.3700085183488936,
+     "max_drawdown": -0.10812457678859855,
+     "n_trades": 41421
+    },
+    "oos_buy_hold": {
+     "cumulative_return": 0.13149432365381886,
+     "sharpe": 0.6554034477143867,
+     "max_drawdown": -0.12937244067062936
+    },
+    "folds_beating_buy_hold": 2,
+    "folds_positive": 2,
+    "accuracy": {
+     "mean": 0.52342603236166,
+     "std": 0.012240626183697369,
+     "min": 0.5108907679239887,
+     "max": 0.5435773177972759
+    },
+    "macro_f1": {
+     "mean": 0.4205058119032846,
+     "std": 0.012098671385006423,
+     "min": 0.41159495853620404,
+     "max": 0.4413528392409425
+    },
+    "baseline_acc": {
+     "mean": 0.6578043356145823,
+     "std": 0.007229864915409071,
+     "min": 0.6457375461311166,
+     "max": 0.6628951024305484
+    },
+    "precision": {
+     "mean": 0.34134458219626984,
+     "std": 0.05542378237297615,
+     "min": 0.2585068562722194,
+     "max": 0.4069495054659032
+    },
+    "coverage": {
+     "mean": 0.03498214911806677,
+     "std": 0.01651013983295025,
+     "min": 0.008047146716363621,
+     "max": 0.0486552473311963
+    },
+    "fold_return": {
+     "mean": -0.009507125144978179,
+     "std": 0.0457064856676738,
+     "min": -0.07947652971809549,
+     "max": 0.03300435230622245
+    },
+    "fold_sharpe": {
+     "mean": -0.8324443025297082,
+     "std": 2.1528832134245754,
+     "min": -3.26885934398754,
+     "max": 1.6921640147281964
+    },
+    "thresholds": [
+     0.66,
+     0.58,
+     0.64,
+     0.6,
+     0.72
+    ],
+    "caps": [
+     0.2,
+     0.2,
+     0.2,
+     0.2,
+     0.01
+    ],
+    "folds_no_trade": 0,
+    "permutation": {
+     "draws": 100,
+     "random_stocks": {
+      "median": -0.048917842408272405,
+      "q05": -0.08729807005397495,
+      "q95": -0.00421174082016179,
+      "p_value": 0.5643564356435643
+     },
+     "random_sign": {
+      "median": -0.12358766335252008,
+      "q05": -0.19557223159660694,
+      "q95": -0.03640706723866565,
+      "p_value": 0.10891089108910891
+     }
+    }
+   },
+   "folds": [
+    {
+     "train_end": "2025-02-19 10:15:00",
+     "val_start": "2025-03-05 12:15:00",
+     "val_end": "2025-06-05 11:15:00",
+     "test_start": "2025-06-18 13:15:00",
+     "test_end": "2025-09-30 10:15:00",
+     "fold": 1,
+     "n_rows": {
+      "train": 829276,
+      "val": 189459,
+      "test": 229205
+     },
+     "best_iteration": 61,
+     "temperature": 0.7124832137399063,
+     "threshold": 0.66,
+     "max_weight": 0.2,
+     "val_sharpe": 4.0184621286204765,
+     "baseline_acc": 0.6611155952095286,
+     "accuracy": 0.5175541545777798,
+     "macro_f1": 0.41159495853620404,
+     "precision": 0.35394883203559513,
+     "coverage": 0.03922253004951899,
+     "strategy": {
+      "cumulative_return": -0.008695150378823957,
+      "sharpe": -0.6312871782167733,
+      "max_drawdown": -0.030260597983142956,
+      "n_trades": 8974,
+      "win_rate": 0.4729217740138177,
+      "avg_exposure": 0.052589641434262945,
+      "n_blocked_circuit": 16
+     },
+     "buy_hold": {
+      "cumulative_return": 0.015347119295521683,
+      "sharpe": 0.5754809821167096,
+      "max_drawdown": -0.05965534570340936
+     },
+     "p_random_stocks": 0.0297029702970297,
+     "p_random_sign": 0.0891089108910891
+    },
+    {
+     "train_end": "2025-05-22 10:15:00",
+     "val_start": "2025-06-04 12:15:00",
+     "val_end": "2025-09-17 09:15:00",
+     "test_start": "2025-09-30 11:15:00",
+     "test_end": "2026-01-14 13:15:00",
+     "fold": 2,
+     "n_rows": {
+      "train": 1015126,
+      "val": 231958,
+      "test": 234281
+     },
+     "best_iteration": 62,
+     "temperature": 0.8754785737488464,
+     "threshold": 0.58,
+     "max_weight": 0.2,
+     "val_sharpe": 0.42334400762706226,
+     "baseline_acc": 0.6627895561313124,
+     "accuracy": 0.5108907679239887,
+     "macro_f1": 0.4142280974799412,
+     "precision": 0.36547065532064216,
+     "coverage": 0.0486552473311963,
+     "strategy": {
+      "cumulative_return": 0.03300435230622245,
+      "sharpe": 1.6921640147281964,
+      "max_drawdown": -0.021493259131034614,
+      "n_trades": 11377,
+      "win_rate": 0.48580469368023205,
+      "avg_exposure": 0.07091633466135457,
+      "n_blocked_circuit": 22
+     },
+     "buy_hold": {
+      "cumulative_return": 0.004400767324280963,
+      "sharpe": 0.21370020964106382,
+      "max_drawdown": -0.06093417765958864
+     },
+     "p_random_stocks": 0.009900990099009901,
+     "p_random_sign": 0.009900990099009901
+    },
+    {
+     "train_end": "2025-08-13 11:15:00",
+     "val_start": "2025-08-28 13:15:00",
+     "val_end": "2026-01-01 12:15:00",
+     "test_start": "2026-01-14 14:15:00",
+     "test_end": "2026-05-07 15:15:00",
+     "fold": 3,
+     "n_rows": {
+      "train": 1203579,
+      "val": 276816,
+      "test": 241846
+     },
+     "best_iteration": 66,
+     "temperature": 0.8504553032361625,
+     "threshold": 0.64,
+     "max_weight": 0.2,
+     "val_sharpe": 1.6115838486459397,
+     "baseline_acc": 0.656483878170406,
+     "accuracy": 0.5435773177972759,
+     "macro_f1": 0.4413528392409425,
+     "precision": 0.4069495054659032,
+     "coverage": 0.03177228484242038,
+     "strategy": {
+      "cumulative_return": 0.029288634012614168,
+      "sharpe": 0.7760965561308701,
+      "max_drawdown": -0.04861852435988323,
+      "n_trades": 7634,
+      "win_rate": 0.5483363898349489,
+      "avg_exposure": 0.052485089463220676,
+      "n_blocked_circuit": 50
+     },
+     "buy_hold": {
+      "cumulative_return": 0.0978367723278073,
+      "sharpe": 1.530904782404032,
+      "max_drawdown": -0.12591147633070066
+     },
+     "p_random_stocks": 0.9504950495049505,
+     "p_random_sign": 0.009900990099009901
+    },
+    {
+     "train_end": "2025-11-12 10:15:00",
+     "val_start": "2025-11-25 12:15:00",
+     "val_end": "2026-04-23 14:15:00",
+     "test_start": "2026-05-08 09:15:00",
+     "test_end": "2026-08-20 09:15:00",
+     "fold": 4,
+     "n_rows": {
+      "train": 1394273,
+      "val": 326667,
+      "test": 244019
+     },
+     "best_iteration": 60,
+     "temperature": 0.7905038120830733,
+     "threshold": 0.6,
+     "max_weight": 0.2,
+     "val_sharpe": 2.5436168762433606,
+     "baseline_acc": 0.6628951024305484,
+     "accuracy": 0.522803552182412,
+     "macro_f1": 0.4148401442246597,
+     "precision": 0.32184706188698897,
+     "coverage": 0.04721353665083457,
+     "strategy": {
+      "cumulative_return": -0.07947652971809549,
+      "sharpe": -2.730335561303294,
+      "max_drawdown": -0.0891518693882869,
+      "n_trades": 11479,
+      "win_rate": 0.4430699538287307,
+      "avg_exposure": 0.08286852589641433,
+      "n_blocked_circuit": 42
+     },
+     "buy_hold": {
+      "cumulative_return": 0.04180953217010974,
+      "sharpe": 1.1455838670473428,
+      "max_drawdown": -0.05707087508983644
+     },
+     "p_random_stocks": 0.9504950495049505,
+     "p_random_sign": 0.8910891089108911
+    },
+    {
+     "train_end": "2026-02-09 09:15:00",
+     "val_start": "2026-02-20 11:15:00",
+     "val_end": "2026-08-06 15:15:00",
+     "test_start": "2026-08-20 10:15:00",
+     "test_end": "2026-12-04 14:15:00",
+     "fold": 5,
+     "n_rows": {
+      "train": 1588226,
+      "val": 375877,
+      "test": 244683
+     },
+     "best_iteration": 51,
+     "temperature": 0.7390877462252221,
+     "threshold": 0.72,
+     "max_weight": 0.01,
+     "val_sharpe": 1.480132259881934,
+     "baseline_acc": 0.6457375461311166,
+     "accuracy": 0.5223043693268433,
+     "macro_f1": 0.4205130200346758,
+     "precision": 0.2585068562722194,
+     "coverage": 0.008047146716363621,
+     "strategy": {
+      "cumulative_return": -0.021656931946808067,
+      "sharpe": -3.26885934398754,
+      "max_drawdown": -0.021656931946808067,
+      "n_trades": 1957,
+      "win_rate": 0.36893203883495146,
+      "avg_exposure": 0.013147410358565738,
+      "n_blocked_circuit": 12
+     },
+     "buy_hold": {
+      "cumulative_return": -0.029926362363448034,
+      "sharpe": -0.6530606330878272,
+      "max_drawdown": -0.1256074217563934
+     },
+     "p_random_stocks": 0.16831683168316833,
+     "p_random_sign": 1.0
+    }
+   ]
+  },
+  "1d": {
+   "summary": {
+    "n_folds": 5,
+    "window": "expanding",
+    "test_start": "2022-01-07 00:00:00",
+    "test_end": "2026-12-03 00:00:00",
+    "oos_strategy": {
+     "cumulative_return": 0.6872112650530677,
+     "sharpe": 0.7386339324769143,
+     "max_drawdown": -0.2575943884860781,
+     "n_trades": 86815
+    },
+    "oos_buy_hold": {
+     "cumulative_return": 1.8052041027139292,
+     "sharpe": 1.321072765448939,
+     "max_drawdown": -0.21285625773391326
+    },
+    "folds_beating_buy_hold": 1,
+    "folds_positive": 5,
+    "accuracy": {
+     "mean": 0.3875843182531986,
+     "std": 0.021669372811305505,
+     "min": 0.35564167661448964,
+     "max": 0.413923042737575
+    },
+    "macro_f1": {
+     "mean": 0.3458469699161067,
+     "std": 0.011758393544620226,
+     "min": 0.3324245918085975,
+     "max": 0.3580041839067767
+    },
+    "baseline_acc": {
+     "mean": 0.6342887556730178,
+     "std": 0.015273107332226532,
+     "min": 0.609739899456933,
+     "max": 0.6507188150442906
+    },
+    "precision": {
+     "mean": 0.23056472145825757,
+     "std": 0.011736280718868213,
+     "min": 0.21715047697199713,
+     "max": 0.2476991848540626
+    },
+    "coverage": {
+     "mean": 0.15661762474123678,
+     "std": 0.10499743691499767,
+     "min": 0.007208877987496635,
+     "max": 0.2853960354422718
+    },
+    "fold_return": {
+     "mean": 0.11458272750325746,
+     "std": 0.1106984784143219,
+     "min": 0.023578242922212223,
+     "max": 0.2499220405267164
+    },
+    "fold_sharpe": {
+     "mean": 0.7676632918334811,
+     "std": 0.4732032077627317,
+     "min": 0.2690173375835999,
+     "max": 1.2964256778792038
+    },
+    "thresholds": [
+     0.56,
+     0.4,
+     0.44,
+     0.4,
+     0.42
+    ],
+    "caps": [
+     0.2,
+     0.1,
+     0.2,
+     0.2,
+     0.01
+    ],
+    "folds_no_trade": 0,
+    "permutation": {
+     "draws": 100,
+     "random_stocks": {
+      "median": 0.34528654531032743,
+      "q05": 0.09154430993851999,
+      "q95": 0.5490180285902716,
+      "p_value": 0.019801980198019802
+     },
+     "random_sign": {
+      "median": -0.476241553332432,
+      "q05": -0.635599887575513,
+      "q95": -0.2160500321574098,
+      "p_value": 0.009900990099009901
+     }
+    }
+   },
+   "folds": [
+    {
+     "train_end": "2020-09-24 00:00:00",
+     "val_start": "2020-12-29 00:00:00",
+     "val_end": "2021-10-05 00:00:00",
+     "test_start": "2022-01-07 00:00:00",
+     "test_end": "2022-12-28 00:00:00",
+     "fold": 1,
+     "n_rows": {
+      "train": 316020,
+      "val": 73753,
+      "test": 100293
+     },
+     "best_iteration": 13,
+     "temperature": 0.5448264340705042,
+     "threshold": 0.56,
+     "max_weight": 0.2,
+     "val_sharpe": 2.1239628593364865,
+     "baseline_acc": 0.6365648649457091,
+     "accuracy": 0.38692630592364374,
+     "macro_f1": 0.3444214917007993,
+     "precision": 0.22268326417704012,
+     "coverage": 0.007208877987496635,
+     "strategy": {
+      "cumulative_return": 0.04133526283161437,
+      "sharpe": 0.8484268429531341,
+      "max_drawdown": -0.015807502137550777,
+      "n_trades": 670,
+      "win_rate": 0.4208955223880597,
+      "avg_exposure": 0.017355371900826446,
+      "n_blocked_circuit": 53
+     },
+     "buy_hold": {
+      "cumulative_return": 0.1069312264698754,
+      "sharpe": 0.6359577693382826,
+      "max_drawdown": -0.18639709836876062
+     },
+     "p_random_stocks": 0.009900990099009901,
+     "p_random_sign": 0.009900990099009901
+    },
+    {
+     "train_end": "2021-07-15 00:00:00",
+     "val_start": "2021-10-20 00:00:00",
+     "val_end": "2022-09-26 00:00:00",
+     "test_start": "2022-12-29 00:00:00",
+     "test_end": "2023-12-21 00:00:00",
+     "fold": 2,
+     "n_rows": {
+      "train": 392266,
+      "val": 95506,
+      "test": 103295
+     },
+     "best_iteration": 16,
+     "temperature": 0.7113628663746903,
+     "threshold": 0.4,
+     "max_weight": 0.1,
+     "val_sharpe": 0.9720754492398759,
+     "baseline_acc": 0.6507188150442906,
+     "accuracy": 0.3822256643593591,
+     "macro_f1": 0.33671781203301726,
+     "precision": 0.21715047697199713,
+     "coverage": 0.18876034658018298,
+     "strategy": {
+      "cumulative_return": 0.22023911492095816,
+      "sharpe": 1.2964256778792038,
+      "max_drawdown": -0.14911280676012628,
+      "n_trades": 19227,
+      "win_rate": 0.504186820616841,
+      "avg_exposure": 0.7611570247933884,
+      "n_blocked_circuit": 271
+     },
+     "buy_hold": {
+      "cumulative_return": 0.5933715118772815,
+      "sharpe": 4.0191280789434565,
+      "max_drawdown": -0.0906338344829899
+     },
+     "p_random_stocks": 0.0891089108910891,
+     "p_random_sign": 0.009900990099009901
+    },
+    {
+     "train_end": "2022-05-06 00:00:00",
+     "val_start": "2022-08-05 00:00:00",
+     "val_end": "2023-09-15 00:00:00",
+     "test_start": "2023-12-22 00:00:00",
+     "test_end": "2024-12-18 00:00:00",
+     "fold": 3,
+     "n_rows": {
+      "train": 472199,
+      "val": 116788,
+      "test": 108008
+     },
+     "best_iteration": 47,
+     "temperature": 1.0407948111208063,
+     "threshold": 0.44,
+     "max_weight": 0.2,
+     "val_sharpe": 1.9916371883950803,
+     "baseline_acc": 0.641582105029257,
+     "accuracy": 0.413923042737575,
+     "macro_f1": 0.3576667701313427,
+     "precision": 0.2476991848540626,
+     "coverage": 0.10563106436560254,
+     "strategy": {
+      "cumulative_return": 0.2499220405267164,
+      "sharpe": 1.13339886843856,
+      "max_drawdown": -0.21347565193887486,
+      "n_trades": 11093,
+      "win_rate": 0.5256468042909943,
+      "avg_exposure": 0.5209876543209877,
+      "n_blocked_circuit": 316
+     },
+     "buy_hold": {
+      "cumulative_return": 0.4104981411465667,
+      "sharpe": 2.02173322186196,
+      "max_drawdown": -0.09884706790254738
+     },
+     "p_random_stocks": 0.009900990099009901,
+     "p_random_sign": 0.039603960396039604
+    },
+    {
+     "train_end": "2023-02-21 00:00:00",
+     "val_start": "2023-05-31 00:00:00",
+     "val_end": "2024-09-16 00:00:00",
+     "test_start": "2024-12-19 00:00:00",
+     "test_end": "2025-12-09 00:00:00",
+     "fold": 4,
+     "n_rows": {
+      "train": 555813,
+      "val": 139193,
+      "test": 112942
+     },
+     "best_iteration": 11,
+     "temperature": 0.5778360559053106,
+     "threshold": 0.4,
+     "max_weight": 0.2,
+     "val_sharpe": 0.9948784418034672,
+     "baseline_acc": 0.6328380938888988,
+     "accuracy": 0.3992049016309256,
+     "macro_f1": 0.3580041839067767,
+     "precision": 0.23082133020273626,
+     "coverage": 0.19609179933062987,
+     "strategy": {
+      "cumulative_return": 0.037838976314786166,
+      "sharpe": 0.29104773231290765,
+      "max_drawdown": -0.2575943884860774,
+      "n_trades": 22053,
+      "win_rate": 0.5144424794812498,
+      "avg_exposure": 0.7107438016528925,
+      "n_blocked_circuit": 94
+     },
+     "buy_hold": {
+      "cumulative_return": 0.021690007843961467,
+      "sharpe": 0.21352338052111297,
+      "max_drawdown": -0.18555014656006175
+     },
+     "p_random_stocks": 0.9405940594059405,
+     "p_random_sign": 0.07920792079207921
+    },
+    {
+     "train_end": "2023-12-14 00:00:00",
+     "val_start": "2024-03-20 00:00:00",
+     "val_end": "2025-09-05 00:00:00",
+     "test_start": "2025-12-10 00:00:00",
+     "test_end": "2026-12-03 00:00:00",
+     "fold": 5,
+     "n_rows": {
+      "train": 640884,
+      "val": 164807,
+      "test": 118954
+     },
+     "best_iteration": 35,
+     "temperature": 0.7686600577679533,
+     "threshold": 0.42,
+     "max_weight": 0.01,
+     "val_sharpe": 2.798453991185969,
+     "baseline_acc": 0.609739899456933,
+     "accuracy": 0.35564167661448964,
+     "macro_f1": 0.3324245918085975,
+     "precision": 0.2344693510854517,
+     "coverage": 0.2853960354422718,
+     "strategy": {
+      "cumulative_return": 0.023578242922212223,
+      "sharpe": 0.2690173375835999,
+      "max_drawdown": -0.06880205044039722,
+      "n_trades": 33772,
+      "win_rate": 0.5038197323226341,
+      "avg_exposure": 0.4282644628099174,
+      "n_blocked_circuit": 177
+     },
+     "buy_hold": {
+      "cumulative_return": 0.10365952085021579,
+      "sharpe": 0.6784257115195809,
+      "max_drawdown": -0.1351746675673522
+     },
+     "p_random_stocks": 0.7722772277227723,
+     "p_random_sign": 0.009900990099009901
+    }
+   ]
+  }
+ },
+ "mode": "full",
+ "generated_at": "2026-12-06T17:49:03"
+}
