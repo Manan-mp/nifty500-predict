@@ -5,7 +5,7 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 logs/
-models/
+/models/
 # downloaded market data (re-created by `python -m src.data`); the universe list is shipped
 data/*
 !data/nifty500.csv
