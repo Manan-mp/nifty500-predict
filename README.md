@@ -243,11 +243,9 @@ run_all.sh                one-command pipeline
 
 ## 8. Screenshots
 
-_Add screenshots of the three app tabs here:_
-
 | Stock Predictor | Market Scanner | Model Performance |
 |---|---|---|
-| `docs/predictor.png` | `docs/scanner.png` | `docs/performance.png` |
+| ![Stock Predictor](docs/predictor.png) | ![Market Scanner](docs/scanner.png) | ![Model Performance](docs/performance.png) |
 
 ## 9. Limitations and future work
 
